@@ -1,0 +1,680 @@
+/* Najafi quiz prep — app logic (vanilla JS, no build step) */
+(() => {
+  "use strict";
+  const B = window.BANK, L = window.LEARN;
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const app = $("#app"), titleEl = $("#title"), backBtn = $("#back");
+
+  /* ---------- storage ---------- */
+  const store = {
+    get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  };
+  let stats = store.get("nq_stats", {});
+  const prefs = Object.assign({ imam: "all", sound: true }, store.get("nq_prefs", {}));
+  const savePrefs = () => store.set("nq_prefs", prefs);
+  function mark(id, ok) {
+    const s = stats[id] || { r: 0, w: 0 };
+    ok ? s.r++ : s.w++; s.t = Date.now(); stats[id] = s; store.set("nq_stats", stats);
+  }
+
+  /* ---------- helpers ---------- */
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const urNum = n => String(n);
+  const imamName = { naqi: "امام علی نقیؑ", askari: "امام حسن عسکریؑ", both: "دونوں امام" };
+  const tag = imam => imam === "both" ? `<span class="tag">دونوں</span>` : `<span class="tag ${imam}">${imam === "naqi" ? "امام نقیؑ" : "امام عسکریؑ"}</span>`;
+  const byImam = (items, f = prefs.imam) => f === "all" ? items : items.filter(x => x.imam === f || x.imam === "both");
+  function weight(id) {
+    const s = stats[id]; if (!s) return 2;
+    return Math.max(0.4, 1 + s.w * 2 - s.r * 0.7);
+  }
+  function pickWeighted(items, n) {
+    const pool = items.slice(), out = [];
+    while (out.length < n && pool.length) {
+      const tot = pool.reduce((a, x) => a + weight(x.id), 0);
+      let r = Math.random() * tot, i = 0;
+      for (; i < pool.length; i++) { r -= weight(pool[i].id); if (r <= 0) break; }
+      out.push(pool.splice(Math.min(i, pool.length - 1), 1)[0]);
+    }
+    return out;
+  }
+  function pic(name, label, emoji = "📜", cls = "") {
+    const src = name ? `images/stories/${name}.png` : "";
+    return `<div class="pic ${cls}"><div class="ph"><i>${emoji}</i>${label ? `<em>${esc(label)}</em>` : ""}</div>${src ? `<img src="${src}" alt="" loading="lazy" onload="this.parentNode.classList.add('has-img')" onerror="this.remove()">` : ""}</div>`;
+  }
+  function toast(msg) {
+    const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+    document.body.appendChild(t); setTimeout(() => t.remove(), 1800);
+  }
+
+  /* ---------- sound ---------- */
+  let ac;
+  function beep(freq = 660, dur = 0.12, type = "sine", vol = 0.15) {
+    if (!prefs.sound) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = freq; g.gain.value = vol;
+      o.connect(g); g.connect(ac.destination);
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+      o.start(); o.stop(ac.currentTime + dur);
+    } catch (e) {}
+  }
+  const sfx = {
+    ok() { beep(660, .1); setTimeout(() => beep(990, .16), 90); },
+    no() { beep(220, .25, "sawtooth", .08); },
+    buzz() { beep(440, .35, "square", .1); },
+    tick() { beep(880, .05, "sine", .06); },
+    end() { beep(330, .5, "triangle", .15); }
+  };
+
+  /* ---------- timers & cleanup ---------- */
+  let cleanups = [], timerStops = [];
+  const onLeave = fn => cleanups.push(fn);
+  function stopTimers() { timerStops.forEach(f => { try { f(); } catch (e) {} }); timerStops = []; }
+  function leaveRoute() { stopTimers(); cleanups.forEach(f => { try { f(); } catch (e) {} }); cleanups = []; }
+
+  function timer(el, seconds, opts = {}) {
+    const C = 2 * Math.PI * 52;
+    el.innerHTML = `<div class="timer ${opts.small ? "small" : ""}"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52" fill="none" stroke-width="10"/><circle class="fg" cx="60" cy="60" r="52" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="0"/></svg><div class="val">${seconds}</div>${opts.cap ? `<div class="cap">${esc(opts.cap)}</div>` : ""}</div>`;
+    const box = $(".timer", el), fg = $(".fg", el), val = $(".val", el);
+    const start = performance.now(); let last = seconds, done = false;
+    const id = setInterval(() => {
+      const el2 = (performance.now() - start) / 1000, left = Math.max(0, seconds - el2);
+      fg.setAttribute("stroke-dashoffset", String(C * (1 - left / seconds)));
+      const shown = Math.ceil(left);
+      if (shown !== last) { last = shown; val.textContent = shown; if (shown <= 5 && shown > 0 && opts.tick !== false) sfx.tick(); }
+      box.classList.toggle("warn", left <= seconds * 0.34 && left > 5);
+      box.classList.toggle("late", left <= 5);
+      if (left <= 0 && !done) { done = true; clearInterval(id); sfx.end(); opts.onEnd && opts.onEnd(); }
+    }, 100);
+    const api = { stop() { done = true; clearInterval(id); }, elapsed: () => (performance.now() - start) / 1000 };
+    timerStops.push(api.stop);
+    return api;
+  }
+
+  /* ---------- router ---------- */
+  const routes = [];
+  const route = (re, fn) => routes.push([re, fn]);
+  function setTop(title, back) {
+    titleEl.textContent = title;
+    document.title = title + " — نجفی کوئز";
+    backBtn.classList.toggle("hide", back == null);
+    backBtn.onclick = () => { location.hash = back; };
+  }
+  function render() {
+    leaveRoute();
+    document.body.classList.remove("projector");
+    const h = location.hash.replace(/^#/, "") || "/";
+    const [path, qs] = h.split("?");
+    const params = new URLSearchParams(qs || "");
+    for (const [re, fn] of routes) { const m = path.match(re); if (m) { app.innerHTML = ""; fn(m, params); window.scrollTo(0, 0); return; } }
+    location.hash = "/";
+  }
+  window.addEventListener("hashchange", render);
+
+  /* ---------- lookup of all items ---------- */
+  const ITEMS = {};
+  B.envelope.forEach(x => ITEMS[x.id] = { type: "env", q: x.q, a: x.a, imam: x.imam });
+  B.rapid.forEach(x => ITEMS[x.id] = { type: "rapid", q: x.q, a: x.a, imam: x.imam });
+  B.mcq.forEach(x => ITEMS[x.id] = { type: "mcq", q: x.q, a: x.a, imam: x.imam });
+  B.hints.forEach(x => ITEMS[x.id] = { type: "hint", q: "کسوٹی: " + x.hints.join(" • "), a: x.a, imam: x.imam });
+  const typeName = { env: "لفافہ راؤنڈ", rapid: "ریپڈ فائر", mcq: "کثیر انتخابی", hint: "کسوٹی" };
+
+  /* ================= HOME ================= */
+  route(/^\/$/, () => {
+    setTop("نجفی بین المدارس کوئز", null);
+    const total = Object.keys(ITEMS).length, seen = Object.keys(stats).filter(k => ITEMS[k]).length;
+    app.innerHTML = `
+      <section class="hero"><div class="hero-in">
+        <div style="flex:1">
+          <h2>بین المدارس کوئز کی تیاری</h2>
+          <span class="chip">امام علی نقیؑ و امام حسن عسکریؑ</span>
+          <p>نجفی ہفتہ وار دینیات کلاس</p>
+        </div>
+        <div class="art">${pic("splash", "", "🕌")}</div>
+      </div></section>
+      <div class="tiles">
+        <a class="tile" href="#/learn" style="text-decoration:none"><div class="ic">${pic("icon-learn", "", "📖")}</div><b>سیکھیں</b><span>کہانیاں، خاکہ، ٹائم لائن، احادیث</span></a>
+        <a class="tile" href="#/practice" style="text-decoration:none"><div class="ic">${pic("icon-buzzer", "", "🎯")}</div><b>مشق</b><span>چاروں راؤنڈ اصل وقت کے ساتھ</span></a>
+        <a class="tile" href="#/comp" style="text-decoration:none"><div class="ic">🏆</div><b>مقابلہ</b><span>تین ٹیمیں، بزر اور اسکور بورڈ</span></a>
+        <a class="tile" href="#/progress" style="text-decoration:none"><div class="ic">📈</div><b>میری پیش رفت</b><span><span class="num">${seen}</span> / <span class="num">${total}</span> سوالات کی مشق</span></a>
+      </div>
+      <div class="sectionhead"><h3>آج کی مشق</h3></div>
+      <div class="list two">
+        <a class="row" href="#/practice/mcq" style="text-decoration:none"><div class="thumb">${pic(null, "", "✅")}</div><div class="t"><b>دس سوالوں کا ٹیسٹ</b><small>کمزور سوال زیادہ آئیں گے</small></div><span class="go">‹</span></a>
+        <a class="row" href="#/learn/stories" style="text-decoration:none"><div class="thumb">${pic("naqi-lions", "", "🦁")}</div><div class="t"><b>ایک کہانی پڑھیں</b><small>${L.stories.length} کہانیاں تصویروں کے ساتھ</small></div><span class="go">‹</span></a>
+      </div>
+      <div class="sectionhead"><h3>مقابلے کے قواعد</h3></div>
+      <div class="card" style="font-size:16px">
+        <b>۱۔ لفافہ راؤنڈ:</b> ہر ٹیم لفافے سے 4 سوال؛ 15 سیکنڈ میں جواب شروع، 30 سیکنڈ میں مکمل۔<br>
+        <b>۲۔ بزر راؤنڈ:</b> (الف) تصاویر: 5 سیکنڈ میں جواب شروع، غلط پر منفی نمبر۔ (ب) کسوٹی: دوسرے اشارے سے پہلے بزر نہیں؛ جتنا جلدی، اتنے زیادہ نمبر؛ غلط پر منفی نمبر۔<br>
+        <b>۳۔ ریپڈ فائر:</b> 60 سیکنڈ میں زیادہ سے زیادہ جواب؛ «پاس» کہنے پر اگلا سوال۔<br>
+        <span class="muted">جواب صرف مقررہ کورس کے مطابق قبول ہوگا؛ جج کا فیصلہ حتمی ہے۔</span>
+      </div>`;
+  });
+
+  /* ================= LEARN ================= */
+  route(/^\/learn$/, () => {
+    setTop("سیکھیں", "/");
+    const items = [
+      ["#/learn/stories", "📚", "کہانیاں", `${L.stories.length} واقعات، تصویروں کے ساتھ`, "naqi-donkey"],
+      ["#/learn/profile/naqi", "🌙", "امام علی نقیؑ — مختصر خاکہ", "نام، کنیت، القاب، تاریخیں", null],
+      ["#/learn/profile/askari", "⭐", "امام حسن عسکریؑ — مختصر خاکہ", "نام، کنیت، القاب، تاریخیں", null],
+      ["#/learn/timeline", "🗓️", "ٹائم لائن", "212ھ سے 260ھ تک", "map"],
+      ["#/learn/people", "👥", "کون کون ہے؟", "کتاب کی اہم شخصیات", null],
+      ["#/learn/hadith", "✨", "احادیث", "دونوں اماموں کی دس احادیث", null],
+      ["#/learn/days", "📅", "حدیثِ ایام", "ہفتے کے دن اور چودہ معصومینؑ", null],
+      ["#/learn/shia", "🤲", "شیعانِ علیؑ کی صفات", "امام حسن عسکریؑ کی روایت سے", null]
+    ];
+    app.innerHTML = `<div class="list two">${items.map(([h, e, t, s, img]) => `<a class="row" href="${h}" style="text-decoration:none"><div class="thumb">${pic(img, "", e)}</div><div class="t"><b>${t}</b><small>${s}</small></div><span class="go">‹</span></a>`).join("")}</div>`;
+  });
+
+  function imamSeg(cur, onPick, withAll = true) {
+    const opts = (withAll ? [["all", "سب"]] : []).concat([["naqi", "امام علی نقیؑ"], ["askari", "امام حسن عسکریؑ"]]);
+    const wrap = document.createElement("div"); wrap.className = "seg";
+    wrap.innerHTML = opts.map(([k, t]) => `<button data-k="${k}" class="${k === cur ? "on" : ""}">${t}</button>`).join("");
+    wrap.onclick = e => { const b = e.target.closest("button"); if (b) onPick(b.dataset.k); };
+    return wrap;
+  }
+
+  route(/^\/learn\/stories$/, (m, p) => {
+    setTop("کہانیاں", "/learn");
+    const f = p.get("i") || "naqi";
+    app.appendChild(imamSeg(f, k => location.hash = "/learn/stories?i=" + k, false));
+    const list = document.createElement("div"); list.className = "list two";
+    list.innerHTML = L.stories.filter(s => s.imam === f).map((s, i) => `<a class="row" href="#/learn/story/${s.id}" style="text-decoration:none"><div class="thumb">${pic(s.img, "", f === "naqi" ? "🌙" : "⭐")}</div><div class="t"><b>${esc(s.title)}</b><small>${esc(s.text.slice(0, 60))}…</small></div><span class="go">‹</span></a>`).join("");
+    app.appendChild(list);
+  });
+
+  route(/^\/learn\/story\/(.+)$/, m => {
+    const idx = L.stories.findIndex(s => s.id === m[1]); if (idx < 0) return (location.hash = "/learn/stories");
+    const s = L.stories[idx], same = L.stories.filter(x => x.imam === s.imam), j = same.indexOf(s);
+    const prev = same[j - 1], next = same[j + 1];
+    setTop(s.title, "/learn/stories?i=" + s.imam);
+    app.innerHTML = `<article class="card story">
+      ${pic(s.img, s.img ? "تصویر جلد آئے گی" : "", s.imam === "naqi" ? "🌙" : "⭐")}
+      ${tag(s.imam)}
+      <h2>${esc(s.title)}</h2>
+      <p>${esc(s.text)}</p>
+      <div class="pager">
+        ${prev ? `<a class="btn ghost" href="#/learn/story/${prev.id}">→ پچھلی</a>` : "<span></span>"}
+        <span class="muted num">${j + 1} / ${same.length}</span>
+        ${next ? `<a class="btn" href="#/learn/story/${next.id}">اگلی ←</a>` : `<a class="btn gold" href="#/practice">مشق کریں</a>`}
+      </div></article>`;
+  });
+
+  route(/^\/learn\/profile\/(naqi|askari)$/, m => {
+    const P = L.profiles[m[1]];
+    setTop(P.title, "/learn");
+    app.innerHTML = `<div class="card" style="padding:0;overflow:hidden"><table class="ptable">${P.rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table></div>
+      <div class="note">💡 ${esc(P.note)}</div>
+      <div class="spacer"></div>
+      <a class="btn block" href="#/learn/profile/${m[1] === "naqi" ? "askari" : "naqi"}">${m[1] === "naqi" ? "امام حسن عسکریؑ کا خاکہ ←" : "امام علی نقیؑ کا خاکہ ←"}</a>`;
+  });
+
+  route(/^\/learn\/timeline$/, () => {
+    setTop("ٹائم لائن", "/learn");
+    app.innerHTML = `<div class="card" style="margin-bottom:14px;padding:0;overflow:hidden;height:200px">${pic("map", "نقشہ: مدینہ ← بغداد ← سامرا", "🗺️")}</div>
+      <div class="tl">${L.timeline.map(e => `<div class="ev card"><div class="y num">${esc(e.year)}</div><div>${esc(e.text)}</div>${tag(e.imam)}</div>`).join("")}</div>
+      <div class="note">خلفاء کی ترتیب (کتاب کے مطابق): متوکل ← منتصر ← مستعین ← معتز (252ھ) … امام حسن عسکریؑ کا قاتل: معتمد۔</div>`;
+  });
+
+  route(/^\/learn\/people$/, () => {
+    setTop("کون کون ہے؟", "/learn");
+    app.innerHTML = `<p class="muted" style="margin-top:0">ہر شخصیت کے ساتھ اُس کی پہچان۔ کسوٹی راؤنڈ کے لیے یاد کریں۔</p>
+      <div class="list two">${B.hints.map(h => `<div class="card"><b style="color:var(--green-d);font-size:18px">${esc(h.a)}</b> ${tag(h.imam)}<div style="font-size:16px">${esc(h.hints[3])}</div><details><summary class="muted" style="font-size:14px;cursor:pointer">مزید اشارے</summary><ul style="margin:0;padding-right:18px;font-size:15px">${h.hints.slice(0, 3).map(x => `<li>${esc(x)}</li>`).join("")}</ul></details></div>`).join("")}</div>`;
+  });
+
+  route(/^\/learn\/hadith$/, () => {
+    setTop("احادیث", "/learn");
+    app.innerHTML = ["naqi", "askari"].map(i => `<div class="sectionhead"><h3>${imamName[i]} نے فرمایا</h3></div><div class="list">${L.hadith.filter(h => h.imam === i).map((h, n) => `<div class="card hadith"><small>${n + 1}۔ ${esc(h.key)}</small><p>${esc(h.text)}</p></div>`).join("")}</div>`).join("");
+  });
+
+  route(/^\/learn\/days$/, () => {
+    setTop("حدیثِ ایام", "/learn");
+    app.innerHTML = `<div class="card"><p style="margin-top:0">صقر بن ابی دلف نے قید خانے میں امام علی نقیؑ سے حدیث «ایام سے دشمنی نہ کرو» کا مطلب پوچھا۔ امامؑ نے فرمایا: ایام سے مراد ہم (محمد و آلِ محمد) ہیں۔</p></div><div class="spacer"></div>
+      <div class="card" style="padding:0;overflow:hidden"><table class="ptable">${L.days.map(([d, w]) => `<tr><td>${esc(d)}</td><td>${esc(w)}</td></tr>`).join("")}</table></div>`;
+  });
+
+  route(/^\/learn\/shia$/, () => {
+    setTop("شیعانِ علیؑ کی صفات", "/learn");
+    app.innerHTML = `<div class="card"><p style="margin-top:0">امام حسن عسکریؑ نے شہر کے محافظ سے فرمایا کہ شیعانِ علیؑ وہ ہیں جن میں یہ صفات ہوں:</p><ol style="padding-right:22px;margin:0">${L.shiaQualities.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
+      <div class="note">سب سے بڑے دو فرائض: (1) مومن بھائیوں کے حقوق ادا کرنا، (2) دشمنانِ خدا سے تقیہ کرنا۔</div></div>`;
+  });
+
+  /* ================= PRACTICE ================= */
+  route(/^\/practice$/, () => {
+    setTop("مشق", "/");
+    app.appendChild(imamSeg(prefs.imam, k => { prefs.imam = k; savePrefs(); render(); }));
+    const wrap = document.createElement("div");
+    const n = k => byImam(B[k]).length;
+    wrap.innerHTML = `<div class="list two">
+      ${modeRow("#/practice/envelope", "icon-envelope", "✉️", "پہلا راؤنڈ: لفافہ", `4 سوال • 15 سیکنڈ میں شروع، 30 میں مکمل • ${n("envelope")} سوال`)}
+      ${modeRow("#/practice/pictures", "icon-buzzer", "🖼️", "دوسرا راؤنڈ (الف): تصاویر", "مزارات اور مشہور مقامات • جلد آ رہا ہے")}
+      ${modeRow("#/practice/hints", "icon-hints", "🔎", "دوسرا راؤنڈ (ب): کسوٹی", `اشارے ایک ایک کر کے • دوسرے اشارے کے بعد بزر • ${n("hints")} شخصیات`)}
+      ${modeRow("#/practice/rapid", "icon-rapid", "⚡", "تیسرا راؤنڈ: ریپڈ فائر", `60 سیکنڈ • پاس کی سہولت • ${n("rapid")} سوال`)}
+      ${modeRow("#/practice/mcq", null, "✅", "کثیر انتخابی ٹیسٹ", `10 سوال • فوری جواب • ${n("mcq")} سوال`)}
+      ${modeRow("#/practice/review", null, "🔁", "کمزور سوال دہرائیں", "جن سوالوں میں غلطی ہوئی")}
+    </div>`;
+    app.appendChild(wrap);
+  });
+  const modeRow = (h, img, e, t, s) => `<a class="row" href="${h}" style="text-decoration:none"><div class="thumb">${pic(img, "", e)}</div><div class="t"><b>${t}</b><small>${s}</small></div><span class="go">‹</span></a>`;
+
+  function selfMark(el, onMark) {
+    el.innerHTML = `<div class="btns"><button class="btn ok lg" data-v="1">✓ صحیح</button><button class="btn no lg" data-v="0">✗ غلط</button></div>`;
+    el.onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; el.onclick = null; const ok = b.dataset.v === "1"; ok ? sfx.ok() : sfx.no(); onMark(ok); };
+  }
+
+  function summary(title, score, max, extraHtml, againHash, backHash = "#/practice") {
+    const pct = max ? score / max : 0;
+    const stars = pct >= .85 ? "⭐⭐⭐" : pct >= .6 ? "⭐⭐" : pct >= .3 ? "⭐" : "💪";
+    app.innerHTML = `<div class="card result"><div class="stars">${stars}</div><div class="big num">${score}${max != null ? ` / ${max}` : ""}</div><p>${title}</p>
+      <div class="btns"><a class="btn" href="${againHash}" onclick="setTimeout(()=>window.dispatchEvent(new HashChangeEvent('hashchange')),0)">دوبارہ کھیلیں</a><a class="btn ghost" href="${backHash}">واپس</a></div></div>${extraHtml || ""}`;
+  }
+
+  /* ----- Round 1: envelope ----- */
+  route(/^\/practice\/envelope$/, () => {
+    setTop("لفافہ راؤنڈ", "/practice");
+    const qs = pickWeighted(byImam(B.envelope), 4);
+    let i = 0, score = 0; const missed = [];
+    const step = () => {
+      stopTimers();
+      if (i >= qs.length) return summary("لفافے کے چار سوال مکمل!", score, qs.length, missed.length ? `<div class="sectionhead"><h3>یہ دہرائیں</h3></div><div class="list">${missed.map(x => `<div class="card"><b>${esc(x.q)}</b><div class="answer">${esc(x.a)}</div></div>`).join("")}</div>` : "", "#/practice/envelope");
+      const q = qs[i];
+      app.innerHTML = `<div class="play">
+        <div class="statusbar"><span class="pill">لفافہ • سوال <span class="num">${i + 1}/4</span></span>${tag(q.imam)}<span class="pill">صحیح: <span class="num">${score}</span></span></div>
+        <div class="qcard"><div class="label" id="phase">سوچیں… 15 سیکنڈ میں بولنا شروع کریں</div><div class="q">${esc(q.q)}</div></div>
+        <div id="tm" style="margin-bottom:24px"></div>
+        <div id="ctl"></div></div>`;
+      const ctl = $("#ctl"), phase = $("#phase");
+      const reveal = (late) => {
+        stopTimers();
+        $("#tm").innerHTML = "";
+        phase.textContent = late ? "وقت ختم! جواب دیکھیں اور خود کو نمبر دیں" : "اپنا جواب ماڈل جواب سے ملائیں";
+        ctl.innerHTML = `<div class="answer"><b>ماڈل جواب:</b> ${esc(q.a)}</div><div class="spacer"></div><div id="mk"></div>`;
+        selfMark($("#mk"), ok => { mark(q.id, ok); if (ok) score++; else missed.push(q); i++; step(); });
+      };
+      timer($("#tm"), 15, { cap: "شروع کرنے کا وقت", onEnd: () => reveal(true) });
+      ctl.innerHTML = `<button class="btn gold lg block" id="go">🎤 میں نے بولنا شروع کر دیا</button>`;
+      $("#go").onclick = () => {
+        stopTimers(); phase.textContent = "بولیں! 30 سیکنڈ میں جواب مکمل کریں";
+        timer($("#tm"), 30, { cap: "جواب کا وقت", onEnd: () => reveal(false) });
+        ctl.innerHTML = `<button class="btn lg block" id="done">جواب مکمل — ماڈل جواب دیکھیں</button>`;
+        $("#done").onclick = () => reveal(false);
+      };
+    };
+    step();
+  });
+
+  /* ----- Round 2a: pictures (Batch 2) ----- */
+  route(/^\/practice\/pictures$/, () => {
+    setTop("تصاویر کی پہچان", "/practice");
+    app.innerHTML = `<div class="card center"><div style="font-size:60px">🕌</div><h2 style="margin:0;color:var(--green-d)">جلد آ رہا ہے</h2>
+      <p>یہ راؤنڈ ائمہؑ کے مزارات اور مشہور مقامات کی اصل تصاویر کے ساتھ اگلے مرحلے میں شامل ہوگا۔</p>
+      <p class="muted" style="font-size:15px">قاعدہ: سب سے پہلے بزر دبانے والا 5 سیکنڈ میں جواب شروع کرے؛ غلط یا دیر سے جواب پر منفی نمبر، اور سوال ختم۔</p>
+      <a class="btn" href="#/practice/hints">ابھی کسوٹی کی مشق کریں</a></div>`;
+  });
+
+  /* ----- Round 2b: hints (kasauti) ----- */
+  const HINT_PTS = { 2: 15, 3: 10, 4: 5 };
+  route(/^\/practice\/hints$/, () => {
+    setTop("کسوٹی", "/practice");
+    const pool = byImam(B.hints), deck = pickWeighted(pool, 5);
+    let i = 0, total = 0; const log = [];
+    const card = () => {
+      stopTimers();
+      if (i >= deck.length) return summary("کسوٹی کے پانچ کارڈ مکمل! (زیادہ سے زیادہ 75)", total, 75, `<div class="list">${log.map(l => `<div class="row"><div class="t"><b>${esc(l.a)}</b><small>${esc(l.msg)}</small></div><b class="num" style="color:${l.p > 0 ? "var(--ok)" : l.p < 0 ? "var(--red)" : "var(--muted)"}">${l.p > 0 ? "+" : ""}${l.p}</b></div>`).join("")}</div>`, "#/practice/hints");
+      const h = deck[i]; let shown = 1, over = false;
+      app.innerHTML = `<div class="play">
+        <div class="statusbar"><span class="pill">کارڈ <span class="num">${i + 1}/5</span></span><span class="pill">کُل نمبر: <span class="num">${total}</span></span></div>
+        <div class="qcard"><div class="label">میں کون ہوں؟</div><div class="hints" id="hs"></div></div>
+        <div id="area"></div></div>`;
+      const drawHints = () => {
+        $("#hs").innerHTML = h.hints.map((t, n) => n < shown || over
+          ? `<div class="hint"><span class="n ${n >= 1 ? "pts" : ""}">${n + 1}</span><p>${esc(t)}</p></div>`
+          : `<div class="hint hidden"><span class="n">${n + 1}</span><p>اشارہ ${n + 1} <span class="muted">(${HINT_PTS[n + 1]} نمبر)</span></p></div>`).join("");
+      };
+      const controls = () => {
+        drawHints();
+        const locked = shown < 2;
+        $("#area").innerHTML = `<button class="buzz ${locked ? "locked" : ""}" id="bz">${locked ? "🔒 بزر دوسرے اشارے کے بعد کھلے گا" : `🔔 بزر! (${HINT_PTS[shown]} نمبر)`}</button>
+          <div class="spacer"></div><div class="btns"><button class="btn ghost" id="nx" ${shown >= 4 ? "disabled" : ""}>اگلا اشارہ</button>${shown >= 4 ? `<button class="btn gold" id="giveup">جواب دکھائیں (0)</button>` : ""}</div>`;
+        $("#nx").onclick = () => { shown++; sfx.tick(); controls(); };
+        if ($("#giveup")) $("#giveup").onclick = () => finish(0, "جواب نہیں دیا", null);
+        $("#bz").onclick = () => { if (shown < 2) { toast("پہلے اشارے پر بزر نہیں دبا سکتے!"); sfx.no(); return; } buzz(); };
+      };
+      const finish = (p, msg, ok) => {
+        stopTimers(); over = true; total += p; log.push({ a: h.a, p, msg });
+        if (ok != null) mark(h.id, ok);
+        drawHints();
+        $("#area").innerHTML = `<div class="answer ${p < 0 ? "wrong" : ""}"><b>جواب:</b> ${esc(h.a)} <span class="num" style="float:left">${p > 0 ? "+" : ""}${p}</span><br><small>${esc(msg)}</small></div><div class="spacer"></div><button class="btn lg block" id="nxt">${i + 1 < deck.length ? "اگلا کارڈ ←" : "نتیجہ دیکھیں"}</button>`;
+        $("#nxt").onclick = () => { i++; card(); };
+      };
+      const buzz = () => {
+        sfx.buzz(); const pts = HINT_PTS[shown];
+        const others = shuffle(B.hints.filter(x => x.id !== h.id).map(x => x.a)).slice(0, 3);
+        const opts = shuffle([h.a, ...others]);
+        $("#area").innerHTML = `<div id="tm" style="margin-bottom:26px"></div><div class="choices">${opts.map((o, n) => `<button class="choice" data-o="${esc(o)}"><span class="k num">${n + 1}</span>${esc(o)}</button>`).join("")}</div>`;
+        timer($("#tm"), 5, { small: true, cap: "5 سیکنڈ میں جواب", onEnd: () => { sfx.no(); finish(-pts, "وقت ختم — منفی نمبر", false); } });
+        $(".choices").onclick = e => {
+          const b = e.target.closest(".choice"); if (!b) return;
+          const ok = b.dataset.o === h.a; ok ? sfx.ok() : sfx.no();
+          finish(ok ? pts : -pts, ok ? `اشارہ ${shown} پر صحیح جواب` : `غلط جواب (${b.dataset.o}) — منفی نمبر`, ok);
+        };
+      };
+      controls();
+    };
+    card();
+  });
+
+  /* ----- Round 3: rapid fire ----- */
+  route(/^\/practice\/rapid$/, () => {
+    setTop("ریپڈ فائر", "/practice");
+    app.innerHTML = `<div class="card center"><div style="font-size:54px">⚡</div><h2 style="margin:0;color:var(--green-d)">60 سیکنڈ!</h2><p>سوال دیکھتے ہی جواب بولیں، پھر «جواب دیکھیں» دبا کر خود کو نمبر دیں۔ نہ آتا ہو تو «پاس»۔</p><button class="btn gold lg" id="start">شروع کریں</button></div>`;
+    $("#start").onclick = () => {
+      const deck = pickWeighted(byImam(B.rapid), 60);
+      let i = 0, right = 0, done = false; const missed = [];
+      app.innerHTML = `<div class="play"><div class="statusbar"><span class="pill">صحیح: <b class="num" id="rc">0</b></span><div id="tm"></div><span class="pill">سوال: <b class="num" id="qn">1</b></span></div>
+        <div class="qcard"><div class="q" id="q"></div><div id="ans" class="hide answer" style="margin-top:8px"></div></div><div id="ctl"></div></div>`;
+      const end = () => {
+        if (done) return; done = true; stopTimers();
+        summary("60 سیکنڈ میں صحیح جوابات", right, null, missed.length ? `<div class="sectionhead"><h3>یہ دہرائیں</h3></div><div class="list two">${missed.map(x => `<div class="card"><b>${esc(x.q)}</b><div class="answer">${esc(x.a)}</div></div>`).join("")}</div>` : "", "#/practice/rapid");
+      };
+      timer($("#tm"), 60, { small: true, onEnd: end });
+      const show = () => {
+        if (i >= deck.length) return end();
+        const q = deck[i]; $("#q").textContent = q.q; $("#qn").textContent = i + 1; $("#ans").classList.add("hide");
+        $("#ctl").innerHTML = `<div class="btns"><button class="btn lg" id="see">جواب دیکھیں</button><button class="btn ghost lg" id="pass">پاس ←</button></div>`;
+        $("#pass").onclick = () => { missed.push(q); i++; show(); };
+        $("#see").onclick = () => {
+          $("#ans").innerHTML = `<b>جواب:</b> ${esc(q.a)}`; $("#ans").classList.remove("hide");
+          selfMark($("#ctl"), ok => { mark(q.id, ok); if (ok) { right++; $("#rc").textContent = right; } else missed.push(q); i++; show(); });
+        };
+      };
+      show();
+    };
+  });
+
+  /* ----- MCQ test ----- */
+  route(/^\/practice\/mcq$/, () => {
+    setTop("کثیر انتخابی ٹیسٹ", "/practice");
+    const qs = pickWeighted(byImam(B.mcq), 10);
+    let i = 0, score = 0; const wrong = [];
+    const step = () => {
+      if (i >= qs.length) return summary("دس سوالوں کا ٹیسٹ مکمل", score, qs.length, wrong.length ? `<div class="sectionhead"><h3>درست جوابات</h3></div><div class="list">${wrong.map(x => `<div class="card"><b>${esc(x.q)}</b><div class="answer">${esc(x.a)}</div></div>`).join("")}</div>` : "", "#/practice/mcq");
+      const q = qs[i], opts = shuffle([q.a, ...q.o]);
+      app.innerHTML = `<div class="play"><div class="statusbar"><span class="pill">سوال <span class="num">${i + 1}/${qs.length}</span></span>${tag(q.imam)}<span class="pill">صحیح: <span class="num">${score}</span></span></div>
+        <div class="bar"><i style="width:${(i / qs.length) * 100}%"></i></div>
+        <div class="qcard"><div class="q">${esc(q.q)}</div></div>
+        <div class="choices">${opts.map((o, n) => `<button class="choice" data-o="${esc(o)}"><span class="k num">${"ابجد"[n]}</span>${esc(o)}</button>`).join("")}</div><div id="nx"></div></div>`;
+      $(".choices").onclick = e => {
+        const b = e.target.closest(".choice"); if (!b || b.disabled) return;
+        const ok = b.dataset.o === q.a; mark(q.id, ok); ok ? (score++, sfx.ok()) : (wrong.push(q), sfx.no());
+        $$(".choice").forEach(c => { c.disabled = true; if (c.dataset.o === q.a) c.classList.add("right"); });
+        if (!ok) b.classList.add("wrong");
+        $("#nx").innerHTML = `<button class="btn lg block">${i + 1 < qs.length ? "اگلا سوال ←" : "نتیجہ دیکھیں"}</button>`;
+        $("#nx button").onclick = () => { i++; step(); };
+      };
+    };
+    step();
+  });
+
+  /* ----- review weak items ----- */
+  function weakIds() {
+    return Object.entries(stats).filter(([id, s]) => ITEMS[id] && s.w > 0 && s.w >= s.r)
+      .sort((a, b) => (b[1].w - b[1].r) - (a[1].w - a[1].r)).map(([id]) => id);
+  }
+  route(/^\/practice\/review$/, () => {
+    setTop("کمزور سوال دہرائیں", "/practice");
+    const ids = shuffle(weakIds()).slice(0, 15);
+    if (!ids.length) { app.innerHTML = `<div class="card empty"><div style="font-size:50px">🌟</div><p>ابھی کوئی کمزور سوال نہیں! پہلے کچھ مشق کریں۔</p><a class="btn" href="#/practice/mcq">ٹیسٹ دیں</a></div>`; return; }
+    let i = 0, right = 0;
+    const step = () => {
+      if (i >= ids.length) return summary("دہرائی مکمل", right, ids.length, "", "#/practice/review");
+      const it = ITEMS[ids[i]];
+      app.innerHTML = `<div class="play"><div class="statusbar"><span class="pill">${typeName[it.type]}</span><span class="pill num">${i + 1}/${ids.length}</span></div>
+        <div class="qcard"><div class="q" style="font-size:${it.type === "hint" ? 19 : 24}px">${esc(it.q)}</div></div><div id="ans"></div><div id="ctl"><button class="btn lg block" id="see">جواب دیکھیں</button></div></div>`;
+      $("#see").onclick = () => {
+        $("#ans").innerHTML = `<div class="answer"><b>جواب:</b> ${esc(it.a)}</div>`;
+        selfMark($("#ctl"), ok => { mark(ids[i], ok); if (ok) right++; i++; step(); });
+      };
+    };
+    step();
+  });
+
+  /* ================= PROGRESS ================= */
+  route(/^\/progress$/, () => {
+    setTop("میری پیش رفت", "/");
+    const ids = Object.keys(ITEMS), groups = { env: [], rapid: [], hint: [], mcq: [] };
+    ids.forEach(id => groups[ITEMS[id].type].push(id));
+    const agg = list => list.reduce((a, id) => { const s = stats[id]; if (s) { a.seen++; a.r += s.r; a.w += s.w; } return a; }, { seen: 0, r: 0, w: 0 });
+    const all = agg(ids), acc = all.r + all.w ? Math.round(all.r * 100 / (all.r + all.w)) : 0;
+    const weak = weakIds().slice(0, 12);
+    const imamAgg = k => agg(ids.filter(id => ITEMS[id].imam === k));
+    app.innerHTML = `<div class="grid3">
+        <div class="card center"><div class="big num" style="font-size:34px;color:var(--green)">${all.seen}</div><small class="muted">سوالات دیکھے</small></div>
+        <div class="card center"><div class="big num" style="font-size:34px;color:var(--green)">${acc}%</div><small class="muted">درستگی</small></div>
+        <div class="card center"><div class="big num" style="font-size:34px;color:var(--red)">${weakIds().length}</div><small class="muted">کمزور سوال</small></div>
+      </div>
+      <div class="sectionhead"><h3>راؤنڈ کے حساب سے</h3></div>
+      <div class="card">${Object.entries(groups).map(([k, l]) => { const a = agg(l); return `<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between"><b>${typeName[k]}</b><span class="muted num">${a.seen}/${l.length}</span></div><div class="bar"><i style="width:${l.length ? a.seen * 100 / l.length : 0}%"></i></div></div>`; }).join("")}</div>
+      <div class="sectionhead"><h3>امام کے حساب سے</h3></div>
+      <div class="grid4" style="grid-template-columns:1fr 1fr">${["naqi", "askari"].map(k => { const a = imamAgg(k); const p = a.r + a.w ? Math.round(a.r * 100 / (a.r + a.w)) : 0; return `<div class="card"><b>${imamName[k]}</b><div class="bar" style="margin-top:6px"><i style="width:${p}%"></i></div><small class="muted">درستگی <span class="num">${p}%</span></small></div>`; }).join("")}</div>
+      <div class="sectionhead"><h3>سب سے زیادہ مشق چاہیے</h3></div>
+      ${weak.length ? `<div class="list">${weak.map(id => `<div class="card"><small class="muted">${typeName[ITEMS[id].type]}</small><div><b>${esc(ITEMS[id].q.length > 140 ? ITEMS[id].q.slice(0, 140) + "…" : ITEMS[id].q)}</b></div><div class="answer" style="font-size:16px">${esc(ITEMS[id].a)}</div></div>`).join("")}</div><div class="spacer"></div><a class="btn block" href="#/practice/review">🔁 کمزور سوال دہرائیں</a>` : `<div class="card empty">ابھی کوئی کمزور سوال نہیں۔</div>`}
+      <div class="spacer"></div><div class="btns"><button class="btn ghost" id="snd">${prefs.sound ? "🔊 آواز: آن" : "🔇 آواز: آف"}</button><button class="btn ghost" id="rst">پیش رفت صاف کریں</button></div>`;
+    $("#snd").onclick = () => { prefs.sound = !prefs.sound; savePrefs(); render(); };
+    $("#rst").onclick = () => { if (confirm("ساری پیش رفت مٹا دیں؟")) { stats = {}; store.set("nq_stats", stats); render(); } };
+  });
+
+  /* ================= COMPETITION ================= */
+  const compDefault = () => ({
+    teams: [{ name: "ٹیم الف", score: 0 }, { name: "ٹیم ب", score: 0 }, { name: "ٹیم ج", score: 0 }],
+    pts: { env: 10, rapid: 5, h2: 15, h3: 10, h4: 5, picOk: 10, picNo: 5 },
+    seed: Math.floor(Math.random() * 1e9), usedEnv: [], usedHints: [], usedRapid: [], active: 0
+  });
+  let comp = Object.assign(compDefault(), store.get("nq_comp", {}));
+  const saveComp = () => store.set("nq_comp", comp);
+  const KEYS = ["A", "S", "D"];
+  function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+  function envelopes() {
+    const r = seeded(comp.seed), a = B.envelope.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    const out = []; for (let i = 0; i + 4 <= a.length; i += 4) out.push(a.slice(i, i + 4)); return out;
+  }
+  function scoreboard(opts = {}) {
+    return `<div class="scoreboard">${comp.teams.map((t, n) => `<div class="team ${opts.active === n ? "active" : ""} ${opts.buzzed === n ? "buzzed" : ""} ${(opts.out || []).includes(n) ? "out" : ""}" data-t="${n}">${opts.keys ? `<span class="key">${KEYS[n]}</span>` : ""}<div class="nm">${esc(t.name)}</div><div class="sc">${t.score}</div></div>`).join("")}</div>`;
+  }
+  function addScore(n, p) { comp.teams[n].score += p; saveComp(); }
+  function projectorBtn() {
+    const b = document.createElement("button"); b.className = "btn ghost"; b.textContent = "⛶ پروجیکٹر";
+    b.onclick = () => { document.body.classList.toggle("projector"); if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); };
+    return b;
+  }
+
+  route(/^\/comp$/, () => {
+    setTop("مقابلہ", "/");
+    const P = comp.pts;
+    app.innerHTML = `${scoreboard({ keys: true })}
+      <div class="sectionhead"><h3>راؤنڈ منتخب کریں</h3></div>
+      <div class="list two">
+        ${modeRow("#/comp/envelope", "icon-envelope", "✉️", "پہلا راؤنڈ: لفافہ", `لفافہ چنیں • 4 سوال • ہر صحیح پر ${P.env} نمبر`)}
+        ${modeRow("#/comp/pictures", "icon-buzzer", "🖼️", "دوسرا راؤنڈ (الف): تصاویر", "جلد آ رہا ہے (اگلا مرحلہ)")}
+        ${modeRow("#/comp/hints", "icon-hints", "🔎", "دوسرا راؤنڈ (ب): کسوٹی", `بزر کیز A / S / D • ${P.h2} / ${P.h3} / ${P.h4} نمبر`)}
+        ${modeRow("#/comp/rapid", "icon-rapid", "⚡", "تیسرا راؤنڈ: ریپڈ فائر", `ہر ٹیم 60 سیکنڈ • ہر صحیح پر ${P.rapid} نمبر`)}
+      </div>
+      <div class="sectionhead"><h3>ترتیبات</h3></div>
+      <div class="card"><div class="grid3">${comp.teams.map((t, n) => `<div class="field"><label>ٹیم ${n + 1} کا نام (کی ${KEYS[n]})</label><input data-team="${n}" value="${esc(t.name)}"></div>`).join("")}</div>
+        <div class="spacer"></div>
+        <div class="grid4">
+          <div class="field"><label>لفافہ: صحیح جواب</label><input type="number" data-p="env" value="${P.env}"></div>
+          <div class="field"><label>ریپڈ فائر: صحیح جواب</label><input type="number" data-p="rapid" value="${P.rapid}"></div>
+          <div class="field"><label>کسوٹی: اشارہ 2</label><input type="number" data-p="h2" value="${P.h2}"></div>
+          <div class="field"><label>کسوٹی: اشارہ 3</label><input type="number" data-p="h3" value="${P.h3}"></div>
+          <div class="field"><label>کسوٹی: اشارہ 4</label><input type="number" data-p="h4" value="${P.h4}"></div>
+        </div>
+        <p class="muted" style="font-size:14px;margin:6px 0 0">کسوٹی میں غلط یا دیر سے جواب پر اُسی اشارے کے برابر منفی نمبر کٹیں گے۔</p>
+      </div>
+      <div class="spacer"></div>
+      <div class="btns"><button class="btn ghost" id="zero">اسکور صفر کریں</button><button class="btn no" id="newc">نیا مقابلہ (سب صاف)</button></div>`;
+    $$("input[data-team]").forEach(inp => inp.oninput = () => { comp.teams[+inp.dataset.team].name = inp.value || `ٹیم ${+inp.dataset.team + 1}`; saveComp(); $$(".team .nm")[+inp.dataset.team].textContent = comp.teams[+inp.dataset.team].name; });
+    $$("input[data-p]").forEach(inp => inp.onchange = () => { comp.pts[inp.dataset.p] = Math.max(0, parseInt(inp.value, 10) || 0); saveComp(); });
+    $("#zero").onclick = () => { if (confirm("تینوں ٹیموں کا اسکور صفر کر دیں؟")) { comp.teams.forEach(t => t.score = 0); saveComp(); render(); } };
+    $("#newc").onclick = () => { if (confirm("نیا مقابلہ؟ اسکور، استعمال شدہ لفافے اور سوال سب صاف ہو جائیں گے۔")) { const names = comp.teams.map(t => t.name); comp = compDefault(); comp.teams.forEach((t, n) => t.name = names[n]); comp.pts = Object.assign({}, comp.pts, store.get("nq_comp", {}).pts || {}); saveComp(); render(); } };
+  });
+
+  function teamPicker(cur, onPick) {
+    const w = document.createElement("div"); w.className = "seg";
+    w.innerHTML = comp.teams.map((t, n) => `<button data-n="${n}" class="${n === cur ? "on" : ""}">${esc(t.name)}</button>`).join("");
+    w.onclick = e => { const b = e.target.closest("button"); if (b) onPick(+b.dataset.n); };
+    return w;
+  }
+
+  /* ----- comp: envelope ----- */
+  route(/^\/comp\/envelope$/, () => {
+    setTop("لفافہ راؤنڈ", "/comp");
+    const envs = envelopes();
+    app.innerHTML = `${scoreboard({ active: comp.active })}<div class="sectionhead"><h3>باری کس ٹیم کی ہے؟</h3></div><div id="tp"></div>
+      <div class="sectionhead"><h3>لفافہ چنیں</h3></div>
+      <div class="env-grid">${envs.map((e, n) => `<button class="env ${comp.usedEnv.includes(n) ? "used" : ""}" data-e="${n}">${n + 1}</button>`).join("")}</div>
+      <div class="spacer"></div><div class="btns" id="pb"></div>`;
+    $("#tp").appendChild(teamPicker(comp.active, n => { comp.active = n; saveComp(); render(); }));
+    $("#pb").appendChild(projectorBtn());
+    $(".env-grid").onclick = e => {
+      const b = e.target.closest(".env"); if (!b) return;
+      const n = +b.dataset.e;
+      if (comp.usedEnv.includes(n) && !confirm("یہ لفافہ استعمال ہو چکا ہے۔ دوبارہ کھولیں؟")) return;
+      if (!comp.usedEnv.includes(n)) { comp.usedEnv.push(n); saveComp(); }
+      runEnvelope(envs[n], n);
+    };
+  });
+  function runEnvelope(qs, envNo) {
+    const team = comp.active, proj = document.body.classList.contains("projector");
+    let i = 0, got = 0;
+    const step = () => {
+      stopTimers(); if (proj) document.body.classList.add("projector");
+      if (i >= qs.length) {
+        app.innerHTML = `${scoreboard({ active: team })}<div class="card result"><div style="font-size:44px">✉️</div><p>لفافہ <span class="num">${envNo + 1}</span> مکمل — ${esc(comp.teams[team].name)}: <b class="num">${got}/4</b> صحیح</p><a class="btn" href="#/comp/envelope" onclick="setTimeout(()=>window.dispatchEvent(new HashChangeEvent('hashchange')),0)">اگلی ٹیم / اگلا لفافہ</a></div>`;
+        return;
+      }
+      const q = qs[i];
+      app.innerHTML = `${scoreboard({ active: team })}<div class="play" style="margin-top:12px">
+        <div class="statusbar"><span class="pill">لفافہ <span class="num">${envNo + 1}</span> • سوال <span class="num">${i + 1}/4</span></span><span class="pill">${esc(comp.teams[team].name)}</span></div>
+        <div class="qcard"><div class="label" id="phase">15 سیکنڈ میں جواب شروع کریں</div><div class="q">${esc(q.q)}</div></div>
+        <div id="tm" style="margin-bottom:24px"></div><div id="ans"></div>
+        <div class="judge"><span class="lbl">جج کے بٹن</span><div id="ctl"></div></div></div>`;
+      const ctl = $("#ctl"), phase = $("#phase");
+      const judge = (late) => {
+        stopTimers(); $("#tm").innerHTML = "";
+        phase.textContent = late ? "وقت ختم!" : "جج فیصلہ کریں";
+        ctl.innerHTML = `<button class="btn ghost block" id="show">👁 ماڈل جواب دکھائیں</button><div class="spacer"></div><div class="btns"><button class="btn ok lg" id="y">✓ صحیح (+${comp.pts.env})</button><button class="btn no lg" id="n">✗ غلط</button></div>`;
+        $("#show").onclick = () => { $("#ans").innerHTML = `<div class="answer"><b>ماڈل جواب:</b> ${esc(q.a)}</div>`; };
+        $("#y").onclick = () => { sfx.ok(); addScore(team, comp.pts.env); got++; i++; step(); };
+        $("#n").onclick = () => { sfx.no(); i++; step(); };
+      };
+      timer($("#tm"), 15, { cap: "شروع کرنے کا وقت", onEnd: () => judge(true) });
+      ctl.innerHTML = `<button class="btn gold lg block" id="go">جواب شروع ہو گیا ← 30 سیکنڈ</button>`;
+      $("#go").onclick = () => {
+        stopTimers(); phase.textContent = "30 سیکنڈ میں جواب مکمل کریں";
+        timer($("#tm"), 30, { cap: "جواب کا وقت", onEnd: () => judge(false) });
+        ctl.innerHTML = `<button class="btn lg block" id="dn">جواب مکمل</button>`; $("#dn").onclick = () => judge(false);
+      };
+    };
+    step();
+  }
+
+  /* ----- comp: pictures ----- */
+  route(/^\/comp\/pictures$/, () => {
+    setTop("تصاویر کی پہچان", "/comp");
+    app.innerHTML = `<div class="card center"><div style="font-size:60px">🕌</div><h2 style="margin:0;color:var(--green-d)">اگلے مرحلے میں</h2><p>مزارات کی اصل تصاویر آنے کے بعد یہ راؤنڈ یہاں کھیلا جا سکے گا۔</p><a class="btn" href="#/comp">واپس</a></div>`;
+  });
+
+  /* ----- comp: hints (buzzer) ----- */
+  route(/^\/comp\/hints$/, () => {
+    setTop("کسوٹی — بزر راؤنڈ", "/comp");
+    const left = B.hints.filter(h => !comp.usedHints.includes(h.id));
+    if (!left.length) { app.innerHTML = `<div class="card empty"><p>سب کسوٹی کارڈ استعمال ہو چکے ہیں۔</p><button class="btn" id="rs">کارڈ دوبارہ شروع کریں</button></div>`; $("#rs").onclick = () => { comp.usedHints = []; saveComp(); render(); }; return; }
+    const h = shuffle(left)[0], proj = document.body.classList.contains("projector");
+    let shown = 1, buzzed = null, out = [], over = false;
+    const ptsFor = s => comp.pts["h" + s] || 0;
+    const draw = () => {
+      if (proj) document.body.classList.add("projector");
+      app.innerHTML = `${scoreboard({ keys: true, buzzed, out })}
+        <div class="play" style="margin-top:12px">
+          <div class="qcard"><div class="label">میں کون ہوں؟ <span class="muted">• باقی کارڈ: <span class="num">${left.length}</span></span></div><div class="hints">${h.hints.map((t, n) => n < shown || over ? `<div class="hint"><span class="n ${n >= 1 ? "pts" : ""}">${n + 1}</span><p>${esc(t)}</p></div>` : `<div class="hint hidden"><span class="n">${n + 1}</span><p>اشارہ ${n + 1} <span class="muted">(${ptsFor(n + 1)} نمبر)</span></p></div>`).join("")}</div></div>
+          <div id="tm"></div><div id="ans"></div>
+          <div class="team-buzzers">${comp.teams.map((t, n) => `<button class="buzz ${shown < 2 || out.includes(n) || buzzed != null || over ? "locked" : ""}" data-b="${n}">${shown < 2 ? "🔒" : "🔔"} ${esc(t.name)} <span class="num">(${KEYS[n]})</span></button>`).join("")}</div>
+          <div class="judge"><span class="lbl">جج کے بٹن</span><div id="ctl"></div></div>
+          <div class="btns" id="pb"></div>
+        </div>`;
+      $("#pb").appendChild(projectorBtn());
+      $(".team-buzzers").onclick = e => { const b = e.target.closest("[data-b]"); if (b) doBuzz(+b.dataset.b); };
+      const ctl = $("#ctl");
+      if (over) {
+        ctl.innerHTML = `<button class="btn lg block" id="nxt">اگلا کارڈ ←</button>`;
+        $("#nxt").onclick = () => render();
+      } else if (buzzed != null) {
+        const p = ptsFor(shown);
+        timer($("#tm"), 5, { small: true, cap: "5 سیکنڈ میں جواب شروع", onEnd: () => {} });
+        ctl.innerHTML = `<div class="btns"><button class="btn ok lg" id="y">✓ صحیح (+${p})</button><button class="btn no lg" id="n">✗ غلط / دیر (−${p})</button></div>`;
+        $("#y").onclick = () => { stopTimers(); sfx.ok(); addScore(buzzed, p); finish(`${comp.teams[buzzed].name} نے اشارہ ${shown} پر صحیح جواب دیا (+${p})`); };
+        $("#n").onclick = () => {
+          stopTimers(); sfx.no(); addScore(buzzed, -p); out.push(buzzed); buzzed = null;
+          if (out.length >= comp.teams.length) return finish("تینوں ٹیمیں غلط — کوئی نمبر نہیں");
+          draw(); toast("منفی نمبر — یہ ٹیم اس سوال سے باہر");
+        };
+      } else {
+        ctl.innerHTML = `<div class="btns"><button class="btn gold" id="nx" ${shown >= 4 ? "disabled" : ""}>اگلا اشارہ ←</button><button class="btn ghost" id="rev">جواب دکھائیں (کوئی نمبر نہیں)</button></div>`;
+        $("#nx").onclick = () => { shown++; sfx.tick(); draw(); };
+        $("#rev").onclick = () => finish("کسی نے صحیح جواب نہیں دیا");
+      }
+    };
+    const finish = msg => { over = true; buzzed = null; comp.usedHints.push(h.id); saveComp(); draw(); $("#ans").innerHTML = `<div class="answer"><b>جواب:</b> ${esc(h.a)}<br><small>${esc(msg)}</small></div>`; };
+    const doBuzz = n => {
+      if (over || buzzed != null || out.includes(n)) return;
+      if (shown < 2) { sfx.no(); toast("دوسرے اشارے سے پہلے بزر نہیں!"); return; }
+      buzzed = n; sfx.buzz(); draw();
+    };
+    const onKey = e => { const k = { KeyA: 0, KeyS: 1, KeyD: 2 }[e.code]; if (k != null && !/input/i.test(document.activeElement.tagName)) { e.preventDefault(); doBuzz(k); } };
+    document.addEventListener("keydown", onKey); onLeave(() => document.removeEventListener("keydown", onKey));
+    draw();
+  });
+
+  /* ----- comp: rapid ----- */
+  route(/^\/comp\/rapid$/, () => {
+    setTop("ریپڈ فائر", "/comp");
+    app.innerHTML = `${scoreboard({ active: comp.active })}<div class="sectionhead"><h3>کس ٹیم کی باری ہے؟</h3></div><div id="tp"></div>
+      <div class="card center"><p>60 سیکنڈ میں زیادہ سے زیادہ سوال۔ «پاس» پر فوراً اگلا سوال۔ ہر صحیح پر <b class="num">${comp.pts.rapid}</b> نمبر۔</p><button class="btn gold lg" id="go">⚡ شروع کریں</button></div><div class="spacer"></div><div class="btns" id="pb"></div>`;
+    $("#tp").appendChild(teamPicker(comp.active, n => { comp.active = n; saveComp(); render(); }));
+    $("#pb").appendChild(projectorBtn());
+    $("#go").onclick = () => {
+      const proj = document.body.classList.contains("projector"), team = comp.active;
+      let pool = B.rapid.filter(q => !comp.usedRapid.includes(q.id));
+      if (pool.length < 40) { comp.usedRapid = []; pool = B.rapid.slice(); }
+      const deck = shuffle(pool); let i = 0, right = 0, done = false, showAns = false;
+      app.innerHTML = `${scoreboard({ active: team })}<div class="play" style="margin-top:12px"><div class="statusbar"><span class="pill">${esc(comp.teams[team].name)} • صحیح: <b class="num" id="rc">0</b></span><div id="tm"></div><span class="pill">سوال <b class="num" id="qn">1</b></span></div>
+        <div class="qcard"><div class="q" id="q"></div><div id="ans" class="answer hide" style="margin-top:8px"></div></div>
+        <div class="judge"><span class="lbl">جج کے بٹن</span><div class="btns"><button class="btn ok lg" id="y">✓ صحیح</button><button class="btn ghost lg" id="p">پاس</button><button class="btn no lg" id="n">✗ غلط</button></div><button class="btn ghost" id="sa">👁 جواب ${showAns ? "چھپائیں" : "دکھائیں"}</button></div></div>`;
+      if (proj) document.body.classList.add("projector");
+      const end = () => {
+        if (done) return; done = true; stopTimers(); saveComp();
+        app.innerHTML = `${scoreboard({ active: team })}<div class="card result"><div style="font-size:44px">⚡</div><p>${esc(comp.teams[team].name)}: <b class="num">${right}</b> صحیح جواب (+${right * comp.pts.rapid})</p><a class="btn" href="#/comp/rapid" onclick="setTimeout(()=>window.dispatchEvent(new HashChangeEvent('hashchange')),0)">اگلی ٹیم</a></div>`;
+      };
+      timer($("#tm"), 60, { small: true, onEnd: end });
+      const show = () => { if (i >= deck.length) return end(); const q = deck[i]; comp.usedRapid.push(q.id); $("#q").textContent = q.q; $("#qn").textContent = i + 1; $("#ans").innerHTML = `<b>جواب:</b> ${esc(q.a)}`; $("#ans").classList.toggle("hide", !showAns); };
+      $("#y").onclick = () => { if (done) return; sfx.ok(); right++; addScore(team, comp.pts.rapid); $("#rc").textContent = right; $$(".team .sc")[team].textContent = comp.teams[team].score; i++; show(); };
+      $("#n").onclick = () => { if (done) return; sfx.no(); i++; show(); };
+      $("#p").onclick = () => { if (done) return; i++; show(); };
+      $("#sa").onclick = () => { showAns = !showAns; $("#sa").textContent = showAns ? "👁 جواب چھپائیں" : "👁 جواب دکھائیں"; $("#ans").classList.toggle("hide", !showAns); };
+      show();
+    };
+  });
+
+  /* ---------- boot ---------- */
+  $("#home").onclick = () => { location.hash = "/"; };
+  render();
+  if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
+})();

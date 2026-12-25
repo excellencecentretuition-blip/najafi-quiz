@@ -36,8 +36,8 @@ Sources in this repo:
 - Spoken answers in rounds 1 and 3: show the question and timer, then reveal the model answer, and the teacher/self marks ✓/✗.
 
 ## Batches
-1. **Book question bank + full app** (all modes). Envelope questions, rapid-fire one-liners, hint cards for the book's personalities, MCQs. About 250–300 items. ← NEXT
-2. **14 Ma'sumeen basic facts + shrines/graveyards picture round** (needs the owner's photos in `images/shrines/`).
+1. **Book question bank + full app** (all modes). ✅ DONE (26 Dec 2026) — see «Batch 1 status» below.
+2. **14 Ma'sumeen basic facts + shrines/graveyards picture round** (needs the owner's photos in `images/shrines/`). ← NEXT
 3. **Duas and ziyarat hint cards** (narrator, Imam who taught it, when it's recited, opening words).
 4. **Companions of the Prophet ﷺ + other personalities.**
 
@@ -59,3 +59,23 @@ The app must work without images: show a styled placeholder when a file is missi
 **Imam Naqi (AS):** کنیت ابوالحسن (ثالث)؛ والد امام محمد تقیؑ؛ والدہ جناب سمانہ مغربیہ ("سیدہ ام الفضل")؛ ولادت صریا، مدینہ؛ عمر 42 سال؛ امامت 34 سال؛ رہائش مدینہ، عسکر، سر من رائے (سامرا)؛ زوجہ جناب حدیثہ خاتون؛ اولاد امام حسن عسکریؑ، محمد، حسین، جعفر، علیّہ؛ شہادت 3 رجب 254ھ (پیر)؛ قاتل معتز ابن متوکل؛ مدفن سامرا۔ Age 6 or 7 at his father's death. Mutawakkil became caliph in 232ھ, desecrated the grave of Imam Husayn ؑ in 236ھ, and turned against the Imam in 234ھ. Yahya ibn Harthama came with 300 men; the house search found only the Qur'an and dua books; 80 died in the hailstorm; Muhammad ibn Faraj was in prison 8 years; 30,000 dirhams were given to each of three people; the order to walk came 3–4 days before Mutawakkil was killed.
 **Imam 'Askari (AS):** کنیت ابومحمد؛ ولادت 10 ربیع الثانی 232ھ، جمعہ، مدینہ؛ والدہ جناب حدیثہ خاتون؛ زوجہ بی بی نرجس خاتون؛ اولاد امام زمانہؑ (only child)؛ عمر 28؛ امامت 6؛ named successor at 4 months؛ went to Samarra at about 4 years (236ھ)؛ poisoned 1 ربیع الاول، شہادت 8 ربیع الاول 260ھ (جمعہ، صبح)؛ قاتل معتمد عباسی؛ مدفن سامرا۔ The caliph's army: 90,000; 'Isa ibn Sabih: 65 years old; the 'Alawi got 50 + 50 dinars; the Hamadani's bequest was 4,000 dinars; Abu al-Adyan: 15 days; the funeral prayer was led by Imam Mahdi ؑ; Ishaq al-Kindi burnt "تناقض القرآن".
 Each Imam has 5 hadith at the end of his section (good for rapid fire). The "hadith of the days" (pp. 15) maps each Imam to a day of the week (good for hint cards).
+
+## Batch 1 status (done 26 Dec 2026)
+**Files:** `index.html`, `css/app.css`, `js/app.js`, `data/learn.js`, `data/questions.js`, `sw.js`, `manifest.webmanifest`, `icons/`, `fonts/` (Noto Nastaliq Urdu, OFL).
+
+**Bank (326 items):** 68 envelope questions (`e1–e68`), 130 rapid-fire (`r1–r130`), 32 hint cards (`h1–h32`, 4 hints each, hardest first), 96 MCQs (`m1–m96`). Plus 38 story cards, 2 profile tables, timeline (9 events), 10 hadith, the hadith of the days, the 8 qualities of the Shi'a of 'Ali (AS).
+- MCQ check: the correct option is never longer than every wrong option (checked by script; ties allowed).
+- Every item has `imam: naqi | askari | both`, so practice can be filtered by Imam.
+
+**App modes:**
+- Learn: stories (by Imam, prev/next), both profiles, timeline, who's-who (hint-card people), hadith, hadith of the days, Shi'a qualities.
+- Practice: envelope (4 q, 15 s start + 30 s answer, model answer, self ✓/✗), pictures (placeholder until Batch 2), hints (buzz locked until hint 2; after buzz, 5 s and 4 choices; +15/+10/+5, same negative), rapid fire (60 s, pass), MCQ test (10), review weak items.
+- Competition: 3 teams, names editable, keys A/S/D or on-screen buzzers, projector mode; envelopes 1–17 (fixed per competition, used ones greyed); hints with judge ✓/✗, negative marks and lock-out; rapid fire per team with optional answer display. Points editable (rules give no marks; defaults: envelope 10, rapid 5, hints 15/10/5).
+- Progress: stats in localStorage; weak items come back more often in every mode.
+
+**Content choices to know:**
+- Ladies' honorific: سلام اللہ علیہا used for جناب سمانہ، جناب حدیثہ، بی بی نرجس (and Fatima, Zainab).
+- Book spellings kept: «قصرِ صربا» (Junaydi's palace), «سلیمہ الکاتب», «جعفر» at the funeral (book: جعفر تواب).
+- Book order kept: Musta'in deposed and Mu'tazz enthroned (Imam 'Askari's "three days" story).
+
+**Next for Batch 2:** owner adds shrine photos to `images/shrines/<name>-1.jpg`…; then build the picture round (practice + competition, +10/−5 defaults already in `comp.pts.picOk/picNo`) and 14 Ma'sumeen facts.
