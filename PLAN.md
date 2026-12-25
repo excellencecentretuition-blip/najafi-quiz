@@ -1,0 +1,61 @@
+# Najafi Quiz Prep App — Plan and handover
+
+App to prepare children (ages 11–14) for the **Najafi weekly Diniyat class inter-madrasa quiz** (بین المدارس کوئز مقابلہ), topic: Imam 'Ali al-Naqi (AS) and Imam Hasan al-'Askari (AS). Quiz date: January 2027.
+
+Sources in this repo:
+- `source/quiz-rules.pdf` — rules (2 pages)
+- `source/imam-naqi-askari-book.pdf` — the set course (51 pages; Imam Naqi pp. 1–25, Imam 'Askari pp. 26–51)
+- The PDF text layer is broken (Urdu font). Read pages as images (`pdftoppm -r 80`), then type text fresh.
+
+## Decisions (from the owner)
+- **Language:** all Urdu (RTL, Nastaliq font such as Noto Nastaliq Urdu).
+- **Honorifics in Urdu:** ﷺ after the Prophet, ؑ after the 14 Ma'sumeen / Imams, سلام اللہ علیہا for Bibi Fatima, Zainab, Masooma etc., رضی اللہ عنہ for companions. Shi'a usage (no honorific for the caliphs or enemies).
+- **The book's answer is always the accepted one.** Do not mark book content as wrong anywhere.
+- Children learn **both** birth dates of Imam Naqi (AS): 15 ذی الحجہ 212ھ and 5 رجب 214ھ.
+- **Titles:** accept every title from both the book's table and its text (all verified as genuine).
+  - Imam Naqi (AS): نقی، نجیب، مرتضیٰ، ہادی، امین، ناصح، متوکل، عسکری. Trick fact: the Imam did not allow "Mutawakkil" to be used, because of the caliph.
+  - Imam 'Askari (AS): عسکری، صامت، ہادی، رفیق، زکی، نقی، سراج، خالص، ابن الرضا.
+- جناب حدیثہ خاتون: wife of Imam Naqi (AS) and mother of Imam 'Askari (AS). Ask about her both ways.
+- MCQs: the correct option must **never** be the longest. Keep options parallel in length.
+- UI/UX must be great: clean and uncluttered, child-friendly, green and gold theme like the rules sheet.
+- Hosting: this GitHub repo, then Cloudflare Pages (to set up later). A static PWA, no backend.
+
+## Quiz format (from the rules)
+3 students per madrasa, 3 rounds. Only answers that match the course are accepted. The judge is final. No phones.
+1. **Envelope round:** 4 questions from the chosen envelope. Start answering within 15 s, finish within 30 s.
+2. **Buzzer round (GK + course):**
+   - a) **Pictures:** shrines and famous places. The first to buzz must start within 5 s. A wrong or late answer gets **negative marking** and the question is discarded (no rebound).
+   - b) **Hints (کسوٹی):** personalities, duas, ziyarat. Hints come one by one, and **no buzz before hint 2**. Correct answer: marks by hint number (2nd highest, then 3rd, then 4th). Wrong or late: negative marks on the same scale, that school is out of the question, and the others can still buzz.
+3. **Rapid fire:** 60 s, as many as possible, "pass" moves to the next question.
+
+## App modes
+- **Learn:** story cards for each section (Urdu text + picture), timeline 212→260ھ, who's-who deck, the hadith of both Imams.
+- **Practice:** one mode per round, with the real timers and scoring (including negative marks and buzz-lock until hint 2).
+- **Competition mode:** one screen or projector, 3 teams buzzing on keys A / S / D, automatic scoreboard.
+- **Progress:** weak items come back more often (localStorage).
+- Spoken answers in rounds 1 and 3: show the question and timer, then reveal the model answer, and the teacher/self marks ✓/✗.
+
+## Batches
+1. **Book question bank + full app** (all modes). Envelope questions, rapid-fire one-liners, hint cards for the book's personalities, MCQs. About 250–300 items. ← NEXT
+2. **14 Ma'sumeen basic facts + shrines/graveyards picture round** (needs the owner's photos in `images/shrines/`).
+3. **Duas and ziyarat hint cards** (narrator, Imam who taught it, when it's recited, opening words).
+4. **Companions of the Prophet ﷺ + other personalities.**
+
+### GK scope given by the owner (batches 2–4)
+- Shrines and graveyards: the shrines of all 11 Imams, Jannat al-Mu'alla, Jannat al-Baqi', Wadi al-Salam, Masjid Sahla, Jamkaran, Masjid Kufa, Bibi Zainab, Bibi Sakina, Bibi Masooma (Qum).
+- Duas and ziyarat: Mujeer, Tawassul, Kumail, Nudba, Samaat, Jawshan Kabeer, Jawshan Sagheer, Iftitah, Alqama, Hadith-e-Kisa, Ahad, Faraj, Ghareeq, Hifz-e-Iman, Mashlool, Noor, Sabah, Sanamay Quraish, Makarim al-Akhlaq, Ziyarat Aal-e-Yaseen, Arba'een, Ashura, Waritha, Nahiya, Jami'a Kabeera, Jami'a Sagheera, Ameenullah, Munajat Ameer al-Mu'mineen.
+- Prominent companions of the Prophet ﷺ, and the other Imams (Shi'a view).
+
+### Shrine photo file names (owner supplies 2–3 real photos each; never AI images)
+madina, baqi, najaf, karbala-husain, karbala-abbas, kazmain, mashhad, samarra, sardab, mualla, wadi-salam, kufa, sahla, jamkaran, zainab, sakina, masooma → `images/shrines/<name>-1.jpg`, `-2.jpg` …
+
+### Story image file names (owner makes them in Gemini → `images/stories/<name>.png`)
+splash, icon-envelope, icon-buzzer, icon-hints, icon-rapid, icon-learn,
+naqi-birth, naqi-teacher, naqi-yahya-madina, naqi-house-search, naqi-lions, naqi-donkey, naqi-mountain, naqi-curtain, naqi-tailor, naqi-hailstorm, naqi-prison-saqr, naqi-generosity, naqi-glass, naqi-walking,
+askari-well, askari-bahlul, askari-army, askari-travellers, askari-prison-isa, askari-sticks, askari-footprints, askari-pen, askari-mule, askari-rain, askari-kindi, askari-horse, askari-messenger, askari-funeral, map.
+The app must work without images: show a styled placeholder when a file is missing.
+
+## Book key facts (quick reference; the book is the authority)
+**Imam Naqi (AS):** کنیت ابوالحسن (ثالث)؛ والد امام محمد تقیؑ؛ والدہ جناب سمانہ مغربیہ ("سیدہ ام الفضل")؛ ولادت صریا، مدینہ؛ عمر 42 سال؛ امامت 34 سال؛ رہائش مدینہ، عسکر، سر من رائے (سامرا)؛ زوجہ جناب حدیثہ خاتون؛ اولاد امام حسن عسکریؑ، محمد، حسین، جعفر، علیّہ؛ شہادت 3 رجب 254ھ (پیر)؛ قاتل معتز ابن متوکل؛ مدفن سامرا۔ Age 6 or 7 at his father's death. Mutawakkil became caliph in 232ھ, desecrated the grave of Imam Husayn ؑ in 236ھ, and turned against the Imam in 234ھ. Yahya ibn Harthama came with 300 men; the house search found only the Qur'an and dua books; 80 died in the hailstorm; Muhammad ibn Faraj was in prison 8 years; 30,000 dirhams were given to each of three people; the order to walk came 3–4 days before Mutawakkil was killed.
+**Imam 'Askari (AS):** کنیت ابومحمد؛ ولادت 10 ربیع الثانی 232ھ، جمعہ، مدینہ؛ والدہ جناب حدیثہ خاتون؛ زوجہ بی بی نرجس خاتون؛ اولاد امام زمانہؑ (only child)؛ عمر 28؛ امامت 6؛ named successor at 4 months؛ went to Samarra at about 4 years (236ھ)؛ poisoned 1 ربیع الاول، شہادت 8 ربیع الاول 260ھ (جمعہ، صبح)؛ قاتل معتمد عباسی؛ مدفن سامرا۔ The caliph's army: 90,000; 'Isa ibn Sabih: 65 years old; the 'Alawi got 50 + 50 dinars; the Hamadani's bequest was 4,000 dinars; Abu al-Adyan: 15 days; the funeral prayer was led by Imam Mahdi ؑ; Ishaq al-Kindi burnt "تناقض القرآن".
+Each Imam has 5 hadith at the end of his section (good for rapid fire). The "hadith of the days" (pp. 15) maps each Imam to a day of the week (good for hint cards).
