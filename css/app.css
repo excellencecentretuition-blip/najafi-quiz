@@ -243,3 +243,29 @@ body.projector .team .sc { font-size: 56px; }
 body { overflow-x: clip; }
 .field input { width: 100%; }
 @media (max-width: 600px) { .card .grid3 { grid-template-columns: 1fr; } }
+
+/* ---------- Batch 2: 14 Ma'sumeen + picture round ---------- */
+.tag.m14 { background: #e8e4f5; color: #4b3b8f; }
+.hero .chip.light { background: rgba(255,255,255,.16); color: #fff; font-size: 14px; font-weight: 400; }
+.seg button { min-width: 0; white-space: nowrap; }
+@media (max-width: 420px) { .seg button { font-size: 13px; padding: 2px 4px; } }
+.thumb.mnum { display: grid; place-items: center; background: var(--green); color: var(--gold-l); font-size: 22px; font-weight: 700; border: 2px solid var(--gold); }
+.photo { position: relative; border-radius: 22px; overflow: hidden; background: var(--green-d); border: 3px solid var(--gold); box-shadow: var(--shadow); margin-bottom: 16px; aspect-ratio: 16 / 10; max-height: 56vh; display: grid; place-items: center; }
+.photo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.photo.sm { aspect-ratio: 16 / 9; max-height: 140px; margin: 6px 0; border-width: 2px; }
+body.projector .photo { max-height: 62vh; }
+.answer .about { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+.shrines { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.shrine { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.shrine > img, .shrine > .pic { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: grid; }
+.shrine .t { padding: 8px 14px 12px; }
+.shrine .t b { color: var(--green-d); font-size: 18px; }
+.shrine .t p { margin: 2px 0 0; font-size: 15px; }
+.check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 16px; cursor: pointer; }
+.check input { width: 20px; height: 20px; accent-color: var(--green); }
+.teacher { margin-top: 14px; text-align: right; font-size: 15px; background: #f7f1df; border-radius: 14px; padding: 6px 12px; }
+.teacher summary { cursor: pointer; color: var(--green); font-weight: 700; }
+.files { display: flex; flex-wrap: wrap; gap: 6px; font-family: monospace; font-size: 13px; }
+.files span { background: #fff; border: 1px solid var(--gold-l); border-radius: 8px; padding: 2px 8px; }
+.spin { width: 42px; height: 42px; margin: 6px auto; border-radius: 50%; border: 4px solid var(--green-xl); border-top-color: var(--green); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

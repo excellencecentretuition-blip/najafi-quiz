@@ -37,8 +37,8 @@ Sources in this repo:
 
 ## Batches
 1. **Book question bank + full app** (all modes). ✅ DONE (26 Dec 2026) — see «Batch 1 status» below.
-2. **14 Ma'sumeen basic facts + shrines/graveyards picture round** (needs the owner's photos in `images/shrines/`). ← NEXT
-3. **Duas and ziyarat hint cards** (narrator, Imam who taught it, when it's recited, opening words).
+2. **14 Ma'sumeen basic facts + shrines/graveyards picture round.** ✅ DONE (26 Dec 2026) — see «Batch 2 status» below. Photos still to be added by the owner.
+3. **Duas and ziyarat hint cards** ← NEXT (narrator, Imam who taught it, when it's recited, opening words).
 4. **Companions of the Prophet ﷺ + other personalities.**
 
 ### GK scope given by the owner (batches 2–4)
@@ -79,3 +79,29 @@ Each Imam has 5 hadith at the end of his section (good for rapid fire). The "had
 - Book order kept: Musta'in deposed and Mu'tazz enthroned (Imam 'Askari's "three days" story).
 
 **Next for Batch 2:** owner adds shrine photos to `images/shrines/<name>-1.jpg`…; then build the picture round (practice + competition, +10/−5 defaults already in `comp.pts.picOk/picNo`) and 14 Ma'sumeen facts.
+
+
+## Batch 2 status (done 26 Dec 2026)
+**New/changed files:** `data/masumeen.js` (generated), `tools/build-masumeen.js` (the facts + generator), `js/app.js`, `css/app.css`, `index.html`, `sw.js` (`nq-v3`).
+- To change a 14 Ma'sumeen fact: edit `tools/build-masumeen.js`, run `node tools/build-masumeen.js`, commit both files. Never edit `data/masumeen.js` by hand.
+
+**Bank added (314 items, all `imam: "m14"`):** 47 envelope (`me1–me47`), 160 rapid-fire (`mr1–mr160`), 12 hint cards (`mh1–mh12`), 95 MCQs (`mm1–mm95`). Plus 14 profile tables (`LEARN.masumeen`) and 17 places (`BANK.shrines`).
+- Imam Naqi (AS) and Imam 'Askari (AS) get profile tables only; their questions stay in the book bank (Batch 1).
+- MCQ rule checked by the script: the right option is always shorter than at least one wrong option; no duplicate options. 3 MCQs are skipped by the script for this reason (Prophet's birth date, kunyas of Imam Kazim and Imam Rida); they are still in rapid fire.
+- Kunya MCQs never offer a kunya the person also has (e.g. ابوالحسن for Imam Sajjad). No killer questions for the Prophet ﷺ, Bibi Fatima or Imam Mahdi (AS). Bibi Fatima: table shows «گھر پر حملے میں لگنے والے زخم» as the cause, no name; burial «قبر پوشیدہ ہے».
+- Imam Taqi's killer is written «معتصم عباسی (امامؑ کی زوجہ کے ذریعے زہر)» on purpose, to avoid the name «ام الفضل», which the book uses for Imam Naqi's mother.
+
+**App changes:**
+- Practice filter now has 4 options: سب / امام نقیؑ / امام عسکریؑ / ۱۴ معصومینؑ (`prefs.imam = "m14"`).
+- Learn: «چودہ معصومینؑ» (list + profile page each, prev/next) and «مزارات اور مقامات» (17 places, photo when present, who is buried there).
+- Picture round 2a, practice: up to 8 places; buzz → 5 s → 4 choices; +10 right, −5 wrong or late, «پاس» = 0. Choices never have the right answer longest.
+- Picture round 2a, competition: keys A/S/D, first buzz gets 5 s, judge ✓ (+picOk) or ✗ wrong/late (−picNo), then the picture is closed (no rebound). «کسی نے بزر نہیں دبایا» skips it. Used pictures are remembered (`comp.usedPics`). Points editable in settings (defaults 10 / 5).
+- Competition setting «چودہ معصومینؑ کے سوالات بھی شامل کریں» (`comp.withM14`, default on) for envelope, hints and rapid fire. Changing it resets used envelopes.
+- Hint-card buzz choices now come from the same group (book or 14 Ma'sumeen), no duplicate names, right answer never longest.
+- Progress: «تصاویر» row, and «حصے کے حساب سے» shows book Imams and 14 Ma'sumeen.
+
+**How the photos are found:** the app tries `images/shrines/<name>-1.jpg` (also `.jpeg`, `.JPG`, `.png`), then `-2`, `-3` … up to 6, and uses only places that have a photo. No list to update: just upload the files. If no photo exists, the round shows «تصاویر ابھی شامل نہیں ہوئیں» with a teacher note listing the file names. A few seconds after the app opens it looks for the photos in the background, so they are saved for offline use.
+
+**Facts for the owner to check** are listed in the Batch 2 hand-over message (dates with more than one narration, honorifics for Hazrat Abdullah, Abd al-Muttalib, Hazrat Abbas and Muslim ibn Aqeel, kunya of Imam Sajjad, Bibi Sakina / Ruqayya, Masjid Sahla night).
+
+**Next (Batch 3):** duas and ziyarat hint cards (list above). Owner: upload shrine photos.
