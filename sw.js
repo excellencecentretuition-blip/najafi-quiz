@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION when files change.
-const VERSION = "nq-v1";
+const VERSION = "nq-v2";
 const SHELL = ["./", "index.html", "css/app.css", "js/app.js", "data/learn.js", "data/questions.js",
   "fonts/nastaliq-400.woff2", "fonts/nastaliq-700.woff2", "fonts/nastaliq-latin-400.woff2",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];

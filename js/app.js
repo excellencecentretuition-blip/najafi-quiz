@@ -49,6 +49,15 @@
     document.body.appendChild(t); setTimeout(() => t.remove(), 1800);
   }
 
+  function ask(msg, yes = "ہاں", no = "نہیں") {
+    return new Promise(res => {
+      const d = document.createElement("div"); d.className = "modal";
+      d.innerHTML = `<div class="card"><p style="margin-top:0">${esc(msg)}</p><div class="btns"><button class="btn no" data-v="1">${esc(yes)}</button><button class="btn ghost" data-v="0">${esc(no)}</button></div></div>`;
+      d.onclick = e => { const b = e.target.closest("button"); if (!b && e.target !== d) return; d.remove(); res(!!b && b.dataset.v === "1"); };
+      document.body.appendChild(d);
+    });
+  }
+
   /* ---------- sound ---------- */
   let ac;
   function beep(freq = 660, dur = 0.12, type = "sine", vol = 0.15) {
@@ -467,7 +476,7 @@
       ${weak.length ? `<div class="list">${weak.map(id => `<div class="card"><small class="muted">${typeName[ITEMS[id].type]}</small><div><b>${esc(ITEMS[id].q.length > 140 ? ITEMS[id].q.slice(0, 140) + "…" : ITEMS[id].q)}</b></div><div class="answer" style="font-size:16px">${esc(ITEMS[id].a)}</div></div>`).join("")}</div><div class="spacer"></div><a class="btn block" href="#/practice/review">🔁 کمزور سوال دہرائیں</a>` : `<div class="card empty">ابھی کوئی کمزور سوال نہیں۔</div>`}
       <div class="spacer"></div><div class="btns"><button class="btn ghost" id="snd">${prefs.sound ? "🔊 آواز: آن" : "🔇 آواز: آف"}</button><button class="btn ghost" id="rst">پیش رفت صاف کریں</button></div>`;
     $("#snd").onclick = () => { prefs.sound = !prefs.sound; savePrefs(); render(); };
-    $("#rst").onclick = () => { if (confirm("ساری پیش رفت مٹا دیں؟")) { stats = {}; store.set("nq_stats", stats); render(); } };
+    $("#rst").onclick = async () => { if (await ask("ساری پیش رفت مٹا دیں؟")) { stats = {}; store.set("nq_stats", stats); render(); } };
   });
 
   /* ================= COMPETITION ================= */
@@ -522,8 +531,8 @@
       <div class="btns"><button class="btn ghost" id="zero">اسکور صفر کریں</button><button class="btn no" id="newc">نیا مقابلہ (سب صاف)</button></div>`;
     $$("input[data-team]").forEach(inp => inp.oninput = () => { comp.teams[+inp.dataset.team].name = inp.value || `ٹیم ${+inp.dataset.team + 1}`; saveComp(); $$(".team .nm")[+inp.dataset.team].textContent = comp.teams[+inp.dataset.team].name; });
     $$("input[data-p]").forEach(inp => inp.onchange = () => { comp.pts[inp.dataset.p] = Math.max(0, parseInt(inp.value, 10) || 0); saveComp(); });
-    $("#zero").onclick = () => { if (confirm("تینوں ٹیموں کا اسکور صفر کر دیں؟")) { comp.teams.forEach(t => t.score = 0); saveComp(); render(); } };
-    $("#newc").onclick = () => { if (confirm("نیا مقابلہ؟ اسکور، استعمال شدہ لفافے اور سوال سب صاف ہو جائیں گے۔")) { const names = comp.teams.map(t => t.name); comp = compDefault(); comp.teams.forEach((t, n) => t.name = names[n]); comp.pts = Object.assign({}, comp.pts, store.get("nq_comp", {}).pts || {}); saveComp(); render(); } };
+    $("#zero").onclick = async () => { if (await ask("تینوں ٹیموں کا اسکور صفر کر دیں؟")) { comp.teams.forEach(t => t.score = 0); saveComp(); render(); } };
+    $("#newc").onclick = async () => { if (await ask("نیا مقابلہ؟ اسکور، استعمال شدہ لفافے اور سوال سب صاف ہو جائیں گے۔")) { const names = comp.teams.map(t => t.name); comp = compDefault(); comp.teams.forEach((t, n) => t.name = names[n]); comp.pts = Object.assign({}, comp.pts, store.get("nq_comp", {}).pts || {}); saveComp(); render(); } };
   });
 
   function teamPicker(cur, onPick) {
@@ -543,10 +552,10 @@
       <div class="spacer"></div><div class="btns" id="pb"></div>`;
     $("#tp").appendChild(teamPicker(comp.active, n => { comp.active = n; saveComp(); render(); }));
     $("#pb").appendChild(projectorBtn());
-    $(".env-grid").onclick = e => {
+    $(".env-grid").onclick = async e => {
       const b = e.target.closest(".env"); if (!b) return;
       const n = +b.dataset.e;
-      if (comp.usedEnv.includes(n) && !confirm("یہ لفافہ استعمال ہو چکا ہے۔ دوبارہ کھولیں؟")) return;
+      if (comp.usedEnv.includes(n) && !(await ask("یہ لفافہ استعمال ہو چکا ہے۔ دوبارہ کھولیں؟"))) return;
       if (!comp.usedEnv.includes(n)) { comp.usedEnv.push(n); saveComp(); }
       runEnvelope(envs[n], n);
     };
