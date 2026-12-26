@@ -23,10 +23,11 @@
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const urNum = n => String(n);
-  const imamName = { naqi: "امام علی نقیؑ", askari: "امام حسن عسکریؑ", both: "دونوں امام", m14: "چودہ معصومینؑ", dua: "دعائیں اور زیارات" };
-  const grp = x => x.imam === "m14" || x.imam === "dua" ? x.imam : "book"; // which bank an item belongs to
-  const tag = imam => imam === "both" ? `<span class="tag">دونوں</span>` : imam === "m14" ? `<span class="tag m14">چودہ معصومینؑ</span>` : imam === "dua" ? `<span class="tag dua">دعائیں اور زیارات</span>` : `<span class="tag ${imam}">${imam === "naqi" ? "امام نقیؑ" : "امام عسکریؑ"}</span>`;
-  const byImam = (items, f = prefs.imam) => f === "all" ? items : (f === "m14" || f === "dua") ? items.filter(x => x.imam === f) : items.filter(x => x.imam === f || x.imam === "both");
+  const imamName = { naqi: "امام علی نقیؑ", askari: "امام حسن عسکریؑ", both: "دونوں امام", m14: "چودہ معصومینؑ", dua: "دعائیں اور زیارات", sahaba: "صحابہ اور شخصیات" };
+  const OWN = ["m14", "dua", "sahaba"]; // banks with their own filter
+  const grp = x => OWN.includes(x.imam) ? x.imam : "book"; // which bank an item belongs to
+  const tag = imam => imam === "both" ? `<span class="tag">دونوں</span>` : imam === "m14" ? `<span class="tag m14">چودہ معصومینؑ</span>` : imam === "dua" ? `<span class="tag dua">دعائیں اور زیارات</span>` : imam === "sahaba" ? `<span class="tag sahaba">شخصیات</span>` : `<span class="tag ${imam}">${imam === "naqi" ? "امام نقیؑ" : "امام عسکریؑ"}</span>`;
+  const byImam = (items, f = prefs.imam) => f === "all" ? items : OWN.includes(f) ? items.filter(x => x.imam === f) : items.filter(x => x.imam === f || x.imam === "both");
   const ulen = t => [...String(t)].length;
   // 4 choices; the right answer is never the longest one (owner's MCQ rule)
   function choicesFor(correct, pool) {
@@ -242,6 +243,7 @@
         <a class="row" href="#/practice/mcq" style="text-decoration:none"><div class="thumb">${pic(null, "", "✅")}</div><div class="t"><b>دس سوالوں کا ٹیسٹ</b><small>کمزور سوال زیادہ آئیں گے</small></div><span class="go">‹</span></a>
         <a class="row" href="#/learn/stories" style="text-decoration:none"><div class="thumb">${pic("naqi-lions", "", "🦁")}</div><div class="t"><b>ایک کہانی پڑھیں</b><small>${L.stories.length} کہانیاں تصویروں کے ساتھ</small></div><span class="go">‹</span></a>
         <a class="row" href="#/learn/masumeen" style="text-decoration:none"><div class="thumb">${pic(null, "", "🌟")}</div><div class="t"><b>چودہ معصومینؑ</b><small>نام، کنیت، القاب، تاریخیں، مدفن</small></div><span class="go">‹</span></a>
+        <a class="row" href="#/learn/sahaba" style="text-decoration:none"><div class="thumb">${pic(null, "", "🤝")}</div><div class="t"><b>صحابہ اور شخصیات</b><small>سلمان فارسی سے نائبینِ امام زمانہؑ تک</small></div><span class="go">‹</span></a>
         <a class="row" href="#/practice/pictures" style="text-decoration:none"><div class="thumb">${pic(null, "", "🕌")}</div><div class="t"><b>تصویر پہچانیں</b><small>مزارات اور مشہور مقامات</small></div><span class="go">‹</span></a>
       </div>
       <div class="sectionhead"><h3>مقابلے کے قواعد</h3></div>
@@ -264,7 +266,8 @@
       ["#/learn/masumeen", "🌟", "چودہ معصومینؑ", "ہر ایک کا مختصر خاکہ", null],
       ["#/learn/shrines", "🕌", "مزارات اور مقامات", "کون کہاں دفن ہے؟ تصاویر کے ساتھ", null],
       ["#/learn/duas", "🤲", "دعائیں اور زیارات", `${L.duas.length} دعائیں اور زیارتیں: کس سے، کب، ابتدائی الفاظ`, null],
-      ["#/learn/people", "👥", "کون کون ہے؟", "کسوٹی کی شخصیات", null],
+      ["#/learn/sahaba", "🤝", "صحابہ اور شخصیات", `${L.people.length} شخصیات: صحابہ، کربلا، اصحابِ ائمہؑ، نائبین، خواتین`, null],
+      ["#/learn/people", "👥", "کون کون ہے؟", "کسوٹی کی سب شخصیات، ایک نظر میں", null],
       ["#/learn/hadith", "✨", "احادیث", "دونوں اماموں کی دس احادیث", null],
       ["#/learn/days", "📅", "حدیثِ ایام", "ہفتے کے دن اور چودہ معصومینؑ", null],
       ["#/learn/shia", "💚", "شیعانِ علیؑ کی صفات", "امام حسن عسکریؑ کی روایت سے", null]
@@ -273,7 +276,7 @@
   });
 
   function imamSeg(cur, onPick, withAll = true) {
-    const opts = withAll ? [["all", "سب"], ["naqi", "امام نقیؑ"], ["askari", "امام عسکریؑ"], ["m14", "۱۴ معصومینؑ"], ["dua", "دعائیں"]] : [["naqi", "امام علی نقیؑ"], ["askari", "امام حسن عسکریؑ"]];
+    const opts = withAll ? [["all", "سب"], ["naqi", "امام نقیؑ"], ["askari", "امام عسکریؑ"], ["m14", "۱۴ معصومینؑ"], ["dua", "دعائیں"], ["sahaba", "شخصیات"]] : [["naqi", "امام علی نقیؑ"], ["askari", "امام حسن عسکریؑ"]];
     const wrap = document.createElement("div"); wrap.className = "seg";
     wrap.innerHTML = opts.map(([k, t]) => `<button data-k="${k}" class="${k === cur ? "on" : ""}">${t}</button>`).join("");
     wrap.onclick = e => { const b = e.target.closest("button"); if (b) onPick(b.dataset.k); };
@@ -322,10 +325,36 @@
       <div class="note">خلفاء کی ترتیب (کتاب کے مطابق): متوکل ← منتصر ← مستعین ← معتز (252ھ) … امام حسن عسکریؑ کا قاتل: معتمد۔</div>`;
   });
 
-  route(/^\/learn\/people$/, () => {
+  route(/^\/learn\/people$/, (m, p) => {
     setTop("کون کون ہے؟", "/learn");
+    const f = p.get("g") || "all", opts = [["all", "سب"], ["book", "کتاب"], ["m14", "۱۴ معصومینؑ"], ["sahaba", "شخصیات"]];
+    const list = B.hints.filter(h => h.imam !== "dua" && (f === "all" || grp(h) === f));
     app.innerHTML = `<p class="muted" style="margin-top:0">ہر شخصیت کے ساتھ اُس کی پہچان۔ کسوٹی راؤنڈ کے لیے یاد کریں۔</p>
-      <div class="list two">${B.hints.filter(h => h.imam !== "dua").map(h => `<div class="card">${sayBtn(h.a + "۔ " + h.hints[3], "sm cardsay")}<b style="color:var(--green-d);font-size:calc(18px * var(--fs))">${esc(h.a)}</b> ${tag(h.imam)}<div style="font-size:calc(16px * var(--fs))">${esc(h.hints[3])}</div><details><summary class="muted" style="font-size:calc(14px * var(--fs));cursor:pointer">مزید اشارے</summary><ul style="margin:0;padding-right:18px;font-size:calc(15px * var(--fs))">${h.hints.slice(0, 3).map(x => `<li>${esc(x)}</li>`).join("")}</ul></details></div>`).join("")}</div>`;
+      <div class="seg">${opts.map(([k, t]) => `<button data-k="${k}" class="${k === f ? "on" : ""}">${t}</button>`).join("")}</div>
+      <div class="list two">${list.map(h => `<div class="card">${sayBtn(h.a + "۔ " + h.hints[3], "sm cardsay")}<b style="color:var(--green-d);font-size:calc(18px * var(--fs))">${esc(h.a)}</b> ${tag(h.imam)}<div style="font-size:calc(16px * var(--fs))">${esc(h.hints[3])}</div><details><summary class="muted" style="font-size:calc(14px * var(--fs));cursor:pointer">مزید اشارے</summary><ul style="margin:0;padding-right:18px;font-size:calc(15px * var(--fs))">${h.hints.slice(0, 3).map(x => `<li>${esc(x)}</li>`).join("")}</ul></details></div>`).join("")}</div>`;
+    $(".seg").onclick = e => { const b = e.target.closest("button"); if (b) location.hash = "/learn/people" + (b.dataset.k === "all" ? "" : "?g=" + b.dataset.k); };
+  });
+
+  /* ---- Batch 4: companions and other personalities ---- */
+  const grpIcon = { sahaba: "🤝", family: "🏠", karbala: "🏴", ali: "⚔️", aimma: "📖", nuwwab: "✉️", ladies: "🌸" };
+  const personSay = d => `${d.n}۔ ${d.sum} ${d.h.map((x, i) => "اشارہ " + (i + 1) + ": " + x).join(" ")}`;
+  route(/^\/learn\/sahaba$/, () => {
+    setTop("صحابہ اور شخصیات", "/learn");
+    const G = L.peopleGroups;
+    app.innerHTML = `<p class="muted" style="margin-top:0">رسول اللہ ﷺ کے صحابہ، کربلا کے شہداء، ائمہؑ کے اصحاب، امام زمانہؑ کے نائب اور خواتین۔ ہر ایک کے چار اشارے، آسان آخر میں۔</p>` +
+      Object.keys(G).map(g => { const list = L.people.filter(d => d.g === g); return list.length ? `<div class="sectionhead"><h3>${grpIcon[g] || ""} ${esc(G[g])}</h3></div><div class="list two">${list.map(d => `<a class="row" href="#/learn/person/${d.id}" style="text-decoration:none"><div class="thumb">${d.f ? "🌸" : (grpIcon[g] || "👤")}</div><div class="t"><b>${esc(d.n)}</b><small>${esc(d.t || d.sum.split("؛")[0])}</small></div><span class="go">‹</span></a>`).join("")}</div>` : ""; }).join("");
+  });
+  route(/^\/learn\/person\/([\w-]+)$/, m => {
+    const idx = L.people.findIndex(d => d.id === m[1]); if (idx < 0) return (location.hash = "/learn/sahaba");
+    const d = L.people[idx], prev = L.people[idx - 1], next = L.people[idx + 1];
+    setTop(d.n, "/learn/sahaba");
+    app.innerHTML = `<div class="sayrow">${sayBtn(personSay(d))} <span class="tag sahaba">${esc(L.peopleGroups[d.g])}</span></div>
+      <div class="card opening"><div class="label">${d.t ? "لقب: " + esc(d.t) : "مختصر تعارف"}</div><p class="ur">${esc(d.sum)}</p>${sayBtn(d.sum, "sm cardsay")}</div>
+      <div class="sectionhead"><h3>کسوٹی کے اشارے <small class="muted">(مشکل سے آسان)</small></h3></div>
+      <div class="hints">${d.h.map((t, n) => `<div class="hint"><span class="n ${n >= 1 ? "pts" : ""}">${n + 1}</span><p>${esc(t)}</p>${sayBtn(t, "sm")}</div>`).join("")}</div>
+      ${d.flag ? `<div class="note">📌 ${esc(d.flag)}</div>` : ""}
+      ${d.facts.length ? `<div class="sectionhead"><h3>یاد رکھنے کی باتیں</h3></div><div class="list">${d.facts.map(([q, a]) => `<div class="row"><div class="t"><b>${esc(q)}</b><small>${esc(a)}</small></div>${sayBtn(q + " " + a, "sm")}</div>`).join("")}</div>` : ""}
+      <div class="pager">${prev ? `<a class="btn ghost" href="#/learn/person/${prev.id}">→ پچھلی</a>` : "<span></span>"}<span class="muted num">${idx + 1} / ${L.people.length}</span>${next ? `<a class="btn" href="#/learn/person/${next.id}">اگلی ←</a>` : `<a class="btn gold" href="#/practice/hints">کسوٹی کی مشق</a>`}</div>`;
   });
 
   const kindIcon = { "دعا": "🤲", "زیارت": "🕌", "مناجات": "🌙", "حدیث": "📜" };
@@ -646,7 +675,7 @@
       <div class="sectionhead"><h3>راؤنڈ کے حساب سے</h3></div>
       <div class="card">${Object.entries(groups).map(([k, l]) => { const a = agg(l); return `<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between"><b>${typeName[k]}</b><span class="muted num">${a.seen}/${l.length}</span></div><div class="bar"><i style="width:${l.length ? a.seen * 100 / l.length : 0}%"></i></div></div>`; }).join("")}</div>
       <div class="sectionhead"><h3>حصے کے حساب سے</h3></div>
-      <div class="grid3 four">${["naqi", "askari", "m14", "dua"].map(k => { const a = imamAgg(k); const p = a.r + a.w ? Math.round(a.r * 100 / (a.r + a.w)) : 0; return `<div class="card"><b>${imamName[k]}</b><div class="bar" style="margin-top:6px"><i style="width:${p}%"></i></div><small class="muted">درستگی <span class="num">${p}%</span></small></div>`; }).join("")}</div>
+      <div class="grid3 five">${["naqi", "askari", "m14", "dua", "sahaba"].map(k => { const a = imamAgg(k); const p = a.r + a.w ? Math.round(a.r * 100 / (a.r + a.w)) : 0; return `<div class="card"><b>${imamName[k]}</b><div class="bar" style="margin-top:6px"><i style="width:${p}%"></i></div><small class="muted">درستگی <span class="num">${p}%</span></small></div>`; }).join("")}</div>
       <div class="sectionhead"><h3>سب سے زیادہ مشق چاہیے</h3></div>
       ${weak.length ? `<div class="list">${weak.map(id => `<div class="card"><small class="muted">${typeName[ITEMS[id].type]}</small>${ITEMS[id].type === "pic" ? `<div class="photo sm"><img src="images/shrines/${ITEMS[id].shrine}-1.jpg" alt="" onerror="this.parentNode.remove()"></div>` : ""}<div><b>${esc(ITEMS[id].q.length > 140 ? ITEMS[id].q.slice(0, 140) + "…" : ITEMS[id].q)}</b></div><div class="answer" style="font-size:calc(16px * var(--fs))">${esc(ITEMS[id].a)}</div></div>`).join("")}</div><div class="spacer"></div><a class="btn block" href="#/practice/review">🔁 کمزور سوال دہرائیں</a>` : `<div class="card empty">ابھی کوئی کمزور سوال نہیں۔</div>`}
       <div class="sectionhead"><h3>ترتیبات</h3></div>
@@ -668,11 +697,11 @@
   const compDefault = () => ({
     teams: [{ name: "ٹیم الف", score: 0 }, { name: "ٹیم ب", score: 0 }, { name: "ٹیم ج", score: 0 }],
     pts: { env: 10, rapid: 5, h2: 15, h3: 10, h4: 5, picOk: 10, picNo: 5 },
-    seed: Math.floor(Math.random() * 1e9), usedEnv: [], usedHints: [], usedRapid: [], usedPics: [], active: 0, withM14: true, withDua: true
+    seed: Math.floor(Math.random() * 1e9), usedEnv: [], usedHints: [], usedRapid: [], usedPics: [], active: 0, withM14: true, withDua: true, withSahaba: true
   });
   let comp = Object.assign(compDefault(), store.get("nq_comp", {}));
   comp.pts = Object.assign(compDefault().pts, comp.pts);
-  const inComp = x => (comp.withM14 || x.imam !== "m14") && (comp.withDua || x.imam !== "dua");
+  const inComp = x => (comp.withM14 || x.imam !== "m14") && (comp.withDua || x.imam !== "dua") && (comp.withSahaba || x.imam !== "sahaba");
   const saveComp = () => store.set("nq_comp", comp);
   const KEYS = ["A", "S", "D"];
   function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
@@ -717,12 +746,14 @@
         <p class="muted" style="font-size:calc(14px * var(--fs));margin:6px 0 0">کسوٹی میں غلط یا دیر سے جواب پر اُسی اشارے کے برابر منفی نمبر کٹیں گے۔</p>
         <label class="check"><input type="checkbox" id="m14" ${comp.withM14 ? "checked" : ""}> چودہ معصومینؑ کے سوالات بھی شامل کریں (لفافہ، کسوٹی، ریپڈ فائر)</label>
         <label class="check"><input type="checkbox" id="dua" ${comp.withDua ? "checked" : ""}> دعاؤں اور زیارات کے سوالات بھی شامل کریں (لفافہ، کسوٹی، ریپڈ فائر)</label>
+        <label class="check"><input type="checkbox" id="sahaba" ${comp.withSahaba ? "checked" : ""}> صحابہ اور شخصیات کے سوالات بھی شامل کریں (لفافہ، کسوٹی، ریپڈ فائر)</label>
       </div>
       <div class="spacer"></div>
       <div class="btns"><button class="btn ghost" id="zero">اسکور صفر کریں</button><button class="btn no" id="newc">نیا مقابلہ (سب صاف)</button></div>`;
     $$("input[data-team]").forEach(inp => inp.oninput = () => { comp.teams[+inp.dataset.team].name = inp.value || `ٹیم ${+inp.dataset.team + 1}`; saveComp(); $$(".team .nm")[+inp.dataset.team].textContent = comp.teams[+inp.dataset.team].name; });
     $("#m14").onchange = e => { comp.withM14 = e.target.checked; comp.usedEnv = []; saveComp(); toast(comp.withM14 ? "چودہ معصومینؑ کے سوالات شامل" : "چودہ معصومینؑ کے سوالات نکال دیے"); };
     $("#dua").onchange = e => { comp.withDua = e.target.checked; comp.usedEnv = []; saveComp(); toast(comp.withDua ? "دعاؤں اور زیارات کے سوالات شامل" : "دعاؤں اور زیارات کے سوالات نکال دیے"); };
+    $("#sahaba").onchange = e => { comp.withSahaba = e.target.checked; comp.usedEnv = []; saveComp(); toast(comp.withSahaba ? "صحابہ اور شخصیات کے سوالات شامل" : "صحابہ اور شخصیات کے سوالات نکال دیے"); };
     $$("input[data-p]").forEach(inp => inp.onchange = () => { comp.pts[inp.dataset.p] = Math.max(0, parseInt(inp.value, 10) || 0); saveComp(); });
     $("#zero").onclick = async () => { if (await ask("تینوں ٹیموں کا اسکور صفر کر دیں؟")) { comp.teams.forEach(t => t.score = 0); saveComp(); render(); } };
     $("#newc").onclick = async () => { if (await ask("نیا مقابلہ؟ اسکور، استعمال شدہ لفافے اور سوال سب صاف ہو جائیں گے۔")) { const names = comp.teams.map(t => t.name); comp = compDefault(); comp.teams.forEach((t, n) => t.name = names[n]); comp.pts = Object.assign({}, comp.pts, store.get("nq_comp", {}).pts || {}); saveComp(); render(); } };

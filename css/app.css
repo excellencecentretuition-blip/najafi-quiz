@@ -296,3 +296,8 @@ html.fs-1 { --fs: 1; } html.fs-2 { --fs: 1.15; } html.fs-3 { --fs: 1.32; }
 .card.opening .ar { font-family: "Noto Naskh Arabic", "Scheherazade New", "Amiri", "Traditional Arabic", "Noto Nastaliq Urdu", serif; font-size: calc(24px * var(--fs)); line-height: 2.1; color: var(--green-d); margin: 6px 0 4px; }
 .card.opening .ur { margin: 0 0 6px; font-size: calc(16px * var(--fs)); color: #4a4a3a; }
 .card.opening .cardsay { position: absolute; left: 8px; top: 8px; float: none; }
+
+/* Batch 4: people */
+.tag.sahaba { background: #f6ead7; color: #7a4a12; }
+.grid3.five { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 720px) { .grid3.five { grid-template-columns: repeat(5, 1fr); } }

@@ -39,7 +39,7 @@ Sources in this repo:
 1. **Book question bank + full app** (all modes). ✅ DONE (26 Dec 2026) — see «Batch 1 status» below.
 2. **14 Ma'sumeen basic facts + shrines/graveyards picture round.** ✅ DONE (26 Dec 2026) — see «Batch 2 status» below. Photos still to be added by the owner.
 3. **Duas and ziyarat hint cards.** ✅ DONE (26 Dec 2026) — see «Batch 3 status» below.
-4. **Companions of the Prophet ﷺ + other personalities.** ← NEXT
+4. **Companions of the Prophet ﷺ + other personalities.** ✅ DONE (26 Dec 2026) — see «Batch 4 status» below.
 
 ### GK scope given by the owner (batches 2–4)
 - Shrines and graveyards: the shrines of all 11 Imams, Jannat al-Mu'alla, Jannat al-Baqi', Wadi al-Salam, Masjid Sahla, Jamkaran, Masjid Kufa, Bibi Zainab, Bibi Sakina, Bibi Masooma (Qum).
@@ -133,8 +133,36 @@ Each Imam has 5 hadith at the end of his section (good for rapid fire). The "had
 
 **Facts for the owner to check** are listed in the Batch 3 hand-over message (name of دعائے حفظِ ایمان, جوشن صغیر story with caliph Hadi, دعائے صباح handwriting note, دعائے مشلول narrated by Imam Husayn (AS), دعائے سمات via the second deputy, Hadith-e-Kisa "Thursday" custom, مناجات in Masjid Kufa).
 
-**Next (Batch 4):** companions of the Prophet ﷺ and other personalities. Owner: upload shrine photos.
+**Batch 4 done** (see below). Owner: upload shrine photos.
 
 ## Hosting (26 Dec 2026)
 Owner chose GitHub Pages: repo made public, Pages from branch `main`, folder `/ (root)`. Live link: https://excellencecentretuition-blip.github.io/najafi-quiz/
 The book PDF stays in `source/` for now. **When the app is finished, remove `source/imam-naqi-askari-book.pdf` from the files AND from git history** (git filter-repo + force push, with the owner's go-ahead), because the repo is public.
+
+## Batch 4 status (done 26 Dec 2026): companions and other personalities
+**New/changed files:** `data/people.js` (generated), `tools/build-people.js` (the facts + generator), `js/app.js`, `css/app.css`, `index.html`, `sw.js` (`nq-v6`).
+- To change a fact: edit `tools/build-people.js`, run `node tools/build-people.js`, commit both files. Never edit `data/people.js` by hand.
+
+**Content (32 people, all `imam: "sahaba"`), in 7 groups:**
+- صحابۂ رسول ﷺ: سلمان فارسی، ابوذر، مقداد، عمار، بلال، جابر انصاری
+- رسول اللہ ﷺ کا گھرانا: حضرت ابوطالبؑ، حمزہ، جعفر طیار، بی بی خدیجہ، فاطمہ بنت اسد
+- کربلا اور کوفہ: بی بی زینب، حضرت عباسؑ، علی اکبر، قاسم بن حسن، حُر، حبیب ابن مظاہر، مسلم بن عقیلؑ
+- اصحابِ امام علیؑ: مالک اشتر، کمیل، میثم تمّار، حُجر بن عدی
+- اصحابِ ائمہؑ: صفوان جمّال، زرارہ، ہشام بن حکم
+- امام زمانہؑ کے چار نائب: عثمان بن سعید، محمد بن عثمان، حسین بن روح، علی بن محمد سمری
+- خواتینِ اہلِ بیتؑ: بی بی معصومہ، بی بی نرجس، جناب حدیثہ خاتون (the book bank also has cards for حدیثہ، نرجس and عثمان بن سعید; these new cards are general-knowledge ones)
+Each person: name with honorific, optional title (`t`), short summary, 4 hints hardest first, facts, optional `flag` note (where narrations differ).
+
+**Honorifics used:** ؑ for حضرت ابوطالبؑ، حضرت عباس علمدارؑ، جناب مسلم بن عقیلؑ (same as Batch 2); سلام اللہ علیہا for the ladies; رضی اللہ عنہ for companions, حمزہ، جعفر، علی اکبر، قاسم (owner's usage for 'Ali al-Akbar). No honorific for enemies/caliphs — the script refuses an honorific after معاویہ، یزید، ابنِ زیاد، شمر، حجاج، ہارون، ابوجہل، وحشی etc., and refuses Latin "(AS)/(RA)" and «ؓ».
+
+**Bank added:** 44 envelope (`pe1–pe44`), 151 rapid fire (`pr1–pr151`), 32 hint cards (`ph1–ph32`), 109 MCQs (`pm1–pm109`). Plus `LEARN.people` and `LEARN.peopleGroups`.
+- Script checks: the person's own name never appears in any of their hints; MCQ key never the longest (103 have a strictly longer wrong option, 6 have an equal-length one); no duplicate options; ladies' MCQs offer only ladies.
+
+**App changes:**
+- Learn → «صحابہ اور شخصیات» (`#/learn/sahaba`, grouped) and a page per person (`#/learn/person/<id>`): summary card, 4 hints, note, facts, prev/next, 🔊 on everything. Home page row too.
+- «کون کون ہے؟» now has a filter: سب / کتاب / ۱۴ معصومینؑ / شخصیات.
+- Practice filter: 6 options (… / شخصیات, `prefs.imam = "sahaba"`); hint buzz choices come from the same group.
+- Competition: «صحابہ اور شخصیات کے سوالات بھی شامل کریں» (`comp.withSahaba`, default on).
+- Progress → «حصے کے حساب سے» has 5 cards.
+
+**Facts for the owner to check** are listed in the Batch 4 hand-over message.
