@@ -105,3 +105,11 @@ Each Imam has 5 hadith at the end of his section (good for rapid fire). The "had
 **Facts for the owner to check** are listed in the Batch 2 hand-over message (dates with more than one narration, honorifics for Hazrat Abdullah, Abd al-Muttalib, Hazrat Abbas and Muslim ibn Aqeel, kunya of Imam Sajjad, Bibi Sakina / Ruqayya, Masjid Sahla night).
 
 **Next (Batch 3):** duas and ziyarat hint cards (list above). Owner: upload shrine photos.
+
+## Update after Batch 2 (26 Dec 2026): bigger text + read aloud
+- **Text size:** all font sizes use `--fs` (default 1.15 = "بڑے"). The «آ» button in the top bar cycles عام / بڑے / بہت بڑے (`prefs.fs`). Darker ink and muted colours, a little more line height.
+- **Read aloud:** 🔊 buttons use the browser's own voice (Web Speech API, `ur-PK` voice when the device has one). On questions, answers, MCQs (question + options), each hint, stories, profile tables, timeline, hadith, people, shrines; competition envelope, hints and rapid fire too. Tap again to stop.
+  - Before speaking, ؑ → «علیہ السلام», ﷺ/ؐ → «صلی اللہ علیہ وآلہ وسلم», «ھ» after a number → «ہجری».
+  - Progress → ترتیبات: «مشق میں سوال خود بخود پڑھے جائیں» (`prefs.autoRead`, off by default), speed آہستہ/درمیانی/تیز (`prefs.rate`), and a test button.
+  - If the device has no Urdu voice, a message suggests Chrome on Android or Microsoft Edge on a computer. iPhones usually have no Urdu voice.
+- `sw.js` → `nq-v4`.
