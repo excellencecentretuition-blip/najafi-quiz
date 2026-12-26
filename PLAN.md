@@ -113,3 +113,7 @@ Each Imam has 5 hadith at the end of his section (good for rapid fire). The "had
   - Progress → ترتیبات: «مشق میں سوال خود بخود پڑھے جائیں» (`prefs.autoRead`, off by default), speed آہستہ/درمیانی/تیز (`prefs.rate`), and a test button.
   - If the device has no Urdu voice, a message suggests Chrome on Android or Microsoft Edge on a computer. iPhones usually have no Urdu voice.
 - `sw.js` → `nq-v4`.
+
+## Hosting (26 Dec 2026)
+Owner chose GitHub Pages: repo made public, Pages from branch `main`, folder `/ (root)`. Live link: https://excellencecentretuition-blip.github.io/najafi-quiz/
+The book PDF stays in `source/` for now. **When the app is finished, remove `source/imam-naqi-askari-book.pdf` from the files AND from git history** (git filter-repo + force push, with the owner's go-ahead), because the repo is public.
