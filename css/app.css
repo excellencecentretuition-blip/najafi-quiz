@@ -286,3 +286,13 @@ html.fs-1 { --fs: 1; } html.fs-2 { --fs: 1.15; } html.fs-3 { --fs: 1.32; }
 .qcard > .say, .qcard > #qs > .say { float: left; margin: 0 0 4px 4px; }
 .hint .say { margin-top: 4px; }
 .top .fsbtn { font-weight: 700; font-size: 18px; }
+
+/* Batch 3: duas and ziyarat */
+.tag.dua { background: #e3f1ec; color: #1f5c4a; }
+.grid3.four { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 720px) { .grid3.four { grid-template-columns: repeat(4, 1fr); } }
+.card.opening { position: relative; background: linear-gradient(135deg, #fffdf4, #f4ecd3); border: 1px solid #e6d9a8; text-align: center; padding: 14px 16px 10px; }
+.card.opening .label { color: var(--muted); font-size: calc(14px * var(--fs)); }
+.card.opening .ar { font-family: "Noto Naskh Arabic", "Scheherazade New", "Amiri", "Traditional Arabic", "Noto Nastaliq Urdu", serif; font-size: calc(24px * var(--fs)); line-height: 2.1; color: var(--green-d); margin: 6px 0 4px; }
+.card.opening .ur { margin: 0 0 6px; font-size: calc(16px * var(--fs)); color: #4a4a3a; }
+.card.opening .cardsay { position: absolute; left: 8px; top: 8px; float: none; }

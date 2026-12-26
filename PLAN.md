@@ -38,8 +38,8 @@ Sources in this repo:
 ## Batches
 1. **Book question bank + full app** (all modes). ✅ DONE (26 Dec 2026) — see «Batch 1 status» below.
 2. **14 Ma'sumeen basic facts + shrines/graveyards picture round.** ✅ DONE (26 Dec 2026) — see «Batch 2 status» below. Photos still to be added by the owner.
-3. **Duas and ziyarat hint cards** ← NEXT (narrator, Imam who taught it, when it's recited, opening words).
-4. **Companions of the Prophet ﷺ + other personalities.**
+3. **Duas and ziyarat hint cards.** ✅ DONE (26 Dec 2026) — see «Batch 3 status» below.
+4. **Companions of the Prophet ﷺ + other personalities.** ← NEXT
 
 ### GK scope given by the owner (batches 2–4)
 - Shrines and graveyards: the shrines of all 11 Imams, Jannat al-Mu'alla, Jannat al-Baqi', Wadi al-Salam, Masjid Sahla, Jamkaran, Masjid Kufa, Bibi Zainab, Bibi Sakina, Bibi Masooma (Qum).
@@ -104,7 +104,7 @@ Each Imam has 5 hadith at the end of his section (good for rapid fire). The "had
 
 **Facts for the owner to check** are listed in the Batch 2 hand-over message (dates with more than one narration, honorifics for Hazrat Abdullah, Abd al-Muttalib, Hazrat Abbas and Muslim ibn Aqeel, kunya of Imam Sajjad, Bibi Sakina / Ruqayya, Masjid Sahla night).
 
-**Next (Batch 3):** duas and ziyarat hint cards (list above). Owner: upload shrine photos.
+**Batch 3 done** (see below). Owner: upload shrine photos.
 
 ## Update after Batch 2 (26 Dec 2026): bigger text + read aloud
 - **Text size:** all font sizes use `--fs` (default 1.15 = "بڑے"). The «آ» button in the top bar cycles عام / بڑے / بہت بڑے (`prefs.fs`). Darker ink and muted colours, a little more line height.
@@ -113,6 +113,27 @@ Each Imam has 5 hadith at the end of his section (good for rapid fire). The "had
   - Progress → ترتیبات: «مشق میں سوال خود بخود پڑھے جائیں» (`prefs.autoRead`, off by default), speed آہستہ/درمیانی/تیز (`prefs.rate`), and a test button.
   - If the device has no Urdu voice, a message suggests Chrome on Android or Microsoft Edge on a computer. iPhones usually have no Urdu voice.
 - `sw.js` → `nq-v4`.
+
+## Batch 3 status (done 26 Dec 2026): duas and ziyarat
+**New/changed files:** `data/duas.js` (generated), `tools/build-duas.js` (the facts + generator), `js/app.js`, `css/app.css`, `index.html`, `sw.js` (`nq-v5`).
+- To change a dua fact: edit `tools/build-duas.js`, run `node tools/build-duas.js`, commit both files. Never edit `data/duas.js` by hand.
+
+**Content (28 items, all `imam: "dua"`):** the 28 duas/ziyarat from the GK scope. Each has: who taught/narrated it, when it is recited (`whenS` short + `whenFull`), what it is about, the opening line (Arabic `open` + Urdu `openUr`; short well-known opening only, never a long passage), optional note, and 1–6 extra facts.
+- Honorifics as in Batch 2 (ؑ, ﷺ, سلام اللہ علیہا, رضی اللہ عنہ for companions and the four deputies); the script refuses Latin "(AS)/(RA)/(pbuh)".
+- Names used: دعائے حفظِ ایمان = «اَللّٰهُمَّ عَرِّفْنِي نَفْسَكَ» (Zurara's dua for the ghayba; note says it is also called دعائے زمانۂ غیبت / دعائے معرفت). دعائے فرج = «إِلٰهِي عَظُمَ الْبَلَاءُ». دعائے علقمہ = Safwan's dua after Ziyarat 'Ashura. جامعہ صغیرہ = the one from Imam Rida (AS) «اَلسَّلَامُ عَلَى أَوْلِيَاءِ اللهِ».
+
+**Bank added:** 40 envelope (`de1–de40`), 248 rapid-fire (`dr1–dr248`), 28 hint cards (`dh1–dh28`, 4 hints hardest first: narrator/Imam → when → about → opening words with meaning), 86 MCQs (`dm1–dm86`). Plus `LEARN.duas` (28 entries).
+- MCQ rule checked by the script: 83 MCQs have a wrong option strictly longer than the right one; 3 (ziyarat-name MCQs where all names are the same length) have an equal-length wrong option, so the key is still never the single longest. Two MCQs are skipped for lack of good distractors (they stay in rapid fire). "When" MCQs are only made where the answer is not ambiguous (`whenMcq:false` on the rest).
+
+**App changes:**
+- Learn → «دعائیں اور زیارات» (`#/learn/duas`): grouped دعائیں / زیارتیں / مناجات / حدیث; detail page (`#/learn/dua/<id>`) with the opening line card (Arabic + meaning), the three hint rows, note, "یاد رکھنے کی باتیں", prev/next, 🔊 on all of it. «کون کون ہے؟» no longer lists dua cards.
+- Practice filter now has 5 options: سب / امام نقیؑ / امام عسکریؑ / ۱۴ معصومینؑ / دعائیں (`prefs.imam = "dua"`). Hint cards for duas say «میں کون سی دعا یا زیارت ہوں؟»; buzz choices come from the same group (`grp()`: book / m14 / dua).
+- Competition: new setting «دعاؤں اور زیارات کے سوالات بھی شامل کریں» (`comp.withDua`, default on) for envelope, hints and rapid fire. Changing it resets used envelopes.
+- Progress → «حصے کے حساب سے» now shows 4 cards (incl. دعائیں اور زیارات).
+
+**Facts for the owner to check** are listed in the Batch 3 hand-over message (name of دعائے حفظِ ایمان, جوشن صغیر story with caliph Hadi, دعائے صباح handwriting note, دعائے مشلول narrated by Imam Husayn (AS), دعائے سمات via the second deputy, Hadith-e-Kisa "Thursday" custom, مناجات in Masjid Kufa).
+
+**Next (Batch 4):** companions of the Prophet ﷺ and other personalities. Owner: upload shrine photos.
 
 ## Hosting (26 Dec 2026)
 Owner chose GitHub Pages: repo made public, Pages from branch `main`, folder `/ (root)`. Live link: https://excellencecentretuition-blip.github.io/najafi-quiz/

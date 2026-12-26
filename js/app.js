@@ -23,9 +23,10 @@
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const urNum = n => String(n);
-  const imamName = { naqi: "امام علی نقیؑ", askari: "امام حسن عسکریؑ", both: "دونوں امام", m14: "چودہ معصومینؑ" };
-  const tag = imam => imam === "both" ? `<span class="tag">دونوں</span>` : imam === "m14" ? `<span class="tag m14">چودہ معصومینؑ</span>` : `<span class="tag ${imam}">${imam === "naqi" ? "امام نقیؑ" : "امام عسکریؑ"}</span>`;
-  const byImam = (items, f = prefs.imam) => f === "all" ? items : f === "m14" ? items.filter(x => x.imam === "m14") : items.filter(x => x.imam === f || x.imam === "both");
+  const imamName = { naqi: "امام علی نقیؑ", askari: "امام حسن عسکریؑ", both: "دونوں امام", m14: "چودہ معصومینؑ", dua: "دعائیں اور زیارات" };
+  const grp = x => x.imam === "m14" || x.imam === "dua" ? x.imam : "book"; // which bank an item belongs to
+  const tag = imam => imam === "both" ? `<span class="tag">دونوں</span>` : imam === "m14" ? `<span class="tag m14">چودہ معصومینؑ</span>` : imam === "dua" ? `<span class="tag dua">دعائیں اور زیارات</span>` : `<span class="tag ${imam}">${imam === "naqi" ? "امام نقیؑ" : "امام عسکریؑ"}</span>`;
+  const byImam = (items, f = prefs.imam) => f === "all" ? items : (f === "m14" || f === "dua") ? items.filter(x => x.imam === f) : items.filter(x => x.imam === f || x.imam === "both");
   const ulen = t => [...String(t)].length;
   // 4 choices; the right answer is never the longest one (owner's MCQ rule)
   function choicesFor(correct, pool) {
@@ -225,7 +226,7 @@
       <section class="hero"><div class="hero-in">
         <div style="flex:1">
           <h2>بین المدارس کوئز کی تیاری</h2>
-          <span class="chip">امام علی نقیؑ و امام حسن عسکریؑ</span> <span class="chip light">چودہ معصومینؑ • مزارات</span>
+          <span class="chip">امام علی نقیؑ و امام حسن عسکریؑ</span> <span class="chip light">چودہ معصومینؑ • مزارات • دعائیں اور زیارات</span>
           <p>نجفی ہفتہ وار دینیات کلاس</p>
         </div>
         <div class="art">${pic("splash", "", "🕌")}</div>
@@ -262,16 +263,17 @@
       ["#/learn/timeline", "🗓️", "ٹائم لائن", "212ھ سے 260ھ تک", "map"],
       ["#/learn/masumeen", "🌟", "چودہ معصومینؑ", "ہر ایک کا مختصر خاکہ", null],
       ["#/learn/shrines", "🕌", "مزارات اور مقامات", "کون کہاں دفن ہے؟ تصاویر کے ساتھ", null],
+      ["#/learn/duas", "🤲", "دعائیں اور زیارات", `${L.duas.length} دعائیں اور زیارتیں: کس سے، کب، ابتدائی الفاظ`, null],
       ["#/learn/people", "👥", "کون کون ہے؟", "کسوٹی کی شخصیات", null],
       ["#/learn/hadith", "✨", "احادیث", "دونوں اماموں کی دس احادیث", null],
       ["#/learn/days", "📅", "حدیثِ ایام", "ہفتے کے دن اور چودہ معصومینؑ", null],
-      ["#/learn/shia", "🤲", "شیعانِ علیؑ کی صفات", "امام حسن عسکریؑ کی روایت سے", null]
+      ["#/learn/shia", "💚", "شیعانِ علیؑ کی صفات", "امام حسن عسکریؑ کی روایت سے", null]
     ];
     app.innerHTML = `<div class="list two">${items.map(([h, e, t, s, img]) => `<a class="row" href="${h}" style="text-decoration:none"><div class="thumb">${pic(img, "", e)}</div><div class="t"><b>${t}</b><small>${s}</small></div><span class="go">‹</span></a>`).join("")}</div>`;
   });
 
   function imamSeg(cur, onPick, withAll = true) {
-    const opts = withAll ? [["all", "سب"], ["naqi", "امام نقیؑ"], ["askari", "امام عسکریؑ"], ["m14", "۱۴ معصومینؑ"]] : [["naqi", "امام علی نقیؑ"], ["askari", "امام حسن عسکریؑ"]];
+    const opts = withAll ? [["all", "سب"], ["naqi", "امام نقیؑ"], ["askari", "امام عسکریؑ"], ["m14", "۱۴ معصومینؑ"], ["dua", "دعائیں"]] : [["naqi", "امام علی نقیؑ"], ["askari", "امام حسن عسکریؑ"]];
     const wrap = document.createElement("div"); wrap.className = "seg";
     wrap.innerHTML = opts.map(([k, t]) => `<button data-k="${k}" class="${k === cur ? "on" : ""}">${t}</button>`).join("");
     wrap.onclick = e => { const b = e.target.closest("button"); if (b) onPick(b.dataset.k); };
@@ -323,7 +325,28 @@
   route(/^\/learn\/people$/, () => {
     setTop("کون کون ہے؟", "/learn");
     app.innerHTML = `<p class="muted" style="margin-top:0">ہر شخصیت کے ساتھ اُس کی پہچان۔ کسوٹی راؤنڈ کے لیے یاد کریں۔</p>
-      <div class="list two">${B.hints.map(h => `<div class="card">${sayBtn(h.a + "۔ " + h.hints[3], "sm cardsay")}<b style="color:var(--green-d);font-size:calc(18px * var(--fs))">${esc(h.a)}</b> ${tag(h.imam)}<div style="font-size:calc(16px * var(--fs))">${esc(h.hints[3])}</div><details><summary class="muted" style="font-size:calc(14px * var(--fs));cursor:pointer">مزید اشارے</summary><ul style="margin:0;padding-right:18px;font-size:calc(15px * var(--fs))">${h.hints.slice(0, 3).map(x => `<li>${esc(x)}</li>`).join("")}</ul></details></div>`).join("")}</div>`;
+      <div class="list two">${B.hints.filter(h => h.imam !== "dua").map(h => `<div class="card">${sayBtn(h.a + "۔ " + h.hints[3], "sm cardsay")}<b style="color:var(--green-d);font-size:calc(18px * var(--fs))">${esc(h.a)}</b> ${tag(h.imam)}<div style="font-size:calc(16px * var(--fs))">${esc(h.hints[3])}</div><details><summary class="muted" style="font-size:calc(14px * var(--fs));cursor:pointer">مزید اشارے</summary><ul style="margin:0;padding-right:18px;font-size:calc(15px * var(--fs))">${h.hints.slice(0, 3).map(x => `<li>${esc(x)}</li>`).join("")}</ul></details></div>`).join("")}</div>`;
+  });
+
+  const kindIcon = { "دعا": "🤲", "زیارت": "🕌", "مناجات": "🌙", "حدیث": "📜" };
+  const duaSay = d => `${d.n}۔ ${d.fromFull} ${d.whenFull} ${d.about} ابتدائی الفاظ: ${d.open}۔ یعنی: ${d.openUr}۔`;
+  route(/^\/learn\/duas$/, () => {
+    setTop("دعائیں اور زیارات", "/learn");
+    const kinds = [["دعا", "دعائیں"], ["زیارت", "زیارتیں"], ["مناجات", "مناجات"], ["حدیث", "حدیث"]];
+    app.innerHTML = `<p class="muted" style="margin-top:0">ہر دعا اور زیارت: کس سے منقول ہے، کب پڑھی جاتی ہے، کس بارے میں ہے، اور ابتدائی الفاظ۔ کسوٹی راؤنڈ کے لیے یاد کریں۔</p>` +
+      kinds.map(([k, t]) => { const list = L.duas.filter(d => d.kind === k); return list.length ? `<div class="sectionhead"><h3>${t}</h3></div><div class="list two">${list.map(d => `<a class="row" href="#/learn/dua/${d.id}" style="text-decoration:none"><div class="thumb">${kindIcon[k]}</div><div class="t"><b>${esc(d.n)}</b><small>${esc(d.from)} • ${esc(d.whenS)}</small></div><span class="go">‹</span></a>`).join("")}</div>` : ""; }).join("");
+  });
+  route(/^\/learn\/dua\/([\w-]+)$/, m => {
+    const idx = L.duas.findIndex(d => d.id === m[1]); if (idx < 0) return (location.hash = "/learn/duas");
+    const d = L.duas[idx], prev = L.duas[idx - 1], next = L.duas[idx + 1];
+    setTop(d.n, "/learn/duas");
+    const row = (ic, k, v) => `<tr><td>${ic} ${k}</td><td>${esc(v)}</td></tr>`;
+    app.innerHTML = `<div class="sayrow">${sayBtn(duaSay(d))} <span class="tag dua">${esc(d.kind)}</span></div>
+      <div class="card opening"><div class="label">ابتدائی الفاظ</div><p class="ar" dir="rtl">${esc(d.open)}</p><p class="ur">${esc(d.openUr)}</p>${sayBtn(d.open + "۔ " + d.openUr, "sm cardsay")}</div>
+      <div class="sectionhead"><h3>کسوٹی کے اشارے <small class="muted">(دعا اپنی زبانی)</small></h3></div><div class="card" style="padding:0;overflow:hidden"><table class="ptable">${row("🧑‍🏫", "کس سے", d.fromFull)}${row("🗓️", "کب", d.whenFull)}${row("💡", "موضوع", d.about)}</table></div>
+      ${d.note ? `<div class="note">💡 ${esc(d.note)}</div>` : ""}
+      ${d.facts.length ? `<div class="sectionhead"><h3>یاد رکھنے کی باتیں</h3></div><div class="list">${d.facts.map(([q, a]) => `<div class="row"><div class="t"><b>${esc(q)}</b><small>${esc(a)}</small></div>${sayBtn(q + " " + a, "sm")}</div>`).join("")}</div>` : ""}
+      <div class="pager">${prev ? `<a class="btn ghost" href="#/learn/dua/${prev.id}">→ پچھلی</a>` : "<span></span>"}<span class="muted num">${idx + 1} / ${L.duas.length}</span>${next ? `<a class="btn" href="#/learn/dua/${next.id}">اگلی ←</a>` : `<a class="btn gold" href="#/practice/hints">کسوٹی کی مشق</a>`}</div>`;
   });
 
   route(/^\/learn\/masumeen$/, () => {
@@ -377,7 +400,7 @@
     wrap.innerHTML = `<div class="list two">
       ${modeRow("#/practice/envelope", "icon-envelope", "✉️", "پہلا راؤنڈ: لفافہ", `4 سوال • 15 سیکنڈ میں شروع، 30 میں مکمل • ${n("envelope")} سوال`)}
       ${modeRow("#/practice/pictures", "icon-buzzer", "🖼️", "دوسرا راؤنڈ (الف): تصاویر", "مزارات اور مقامات • 5 سیکنڈ • غلط پر منفی نمبر")}
-      ${modeRow("#/practice/hints", "icon-hints", "🔎", "دوسرا راؤنڈ (ب): کسوٹی", `اشارے ایک ایک کر کے • دوسرے اشارے کے بعد بزر • ${n("hints")} شخصیات`)}
+      ${modeRow("#/practice/hints", "icon-hints", "🔎", "دوسرا راؤنڈ (ب): کسوٹی", `اشارے ایک ایک کر کے • دوسرے اشارے کے بعد بزر • ${n("hints")} کارڈ`)}
       ${modeRow("#/practice/rapid", "icon-rapid", "⚡", "تیسرا راؤنڈ: ریپڈ فائر", `60 سیکنڈ • پاس کی سہولت • ${n("rapid")} سوال`)}
       ${modeRow("#/practice/mcq", null, "✅", "کثیر انتخابی ٹیسٹ", `10 سوال • فوری جواب • ${n("mcq")} سوال`)}
       ${modeRow("#/practice/review", null, "🔁", "کمزور سوال دہرائیں", "جن سوالوں میں غلطی ہوئی")}
@@ -489,7 +512,7 @@
       const h = deck[i]; let shown = 1, over = false;
       app.innerHTML = `<div class="play">
         <div class="statusbar"><span class="pill">کارڈ <span class="num">${i + 1}/5</span></span><span class="pill">کُل نمبر: <span class="num">${total}</span></span></div>
-        <div class="qcard"><div class="label">میں کون ہوں؟</div><div class="hints" id="hs"></div></div>
+        <div class="qcard"><div class="label">${h.imam === "dua" ? "میں کون سی دعا یا زیارت ہوں؟" : "میں کون ہوں؟"}</div><div class="hints" id="hs"></div></div>
         <div id="area"></div></div>`;
       const drawHints = () => {
         $("#hs").innerHTML = h.hints.map((t, n) => n < shown || over
@@ -514,7 +537,7 @@
       };
       const buzz = () => {
         sfx.buzz(); const pts = HINT_PTS[shown];
-        const same = B.hints.filter(x => (x.imam === "m14") === (h.imam === "m14")).map(x => x.a);
+        const same = B.hints.filter(x => grp(x) === grp(h)).map(x => x.a);
         const opts = choicesFor(h.a, same.filter(a => a !== h.a).length >= 3 ? same : B.hints.map(x => x.a));
         $("#area").innerHTML = `<div id="tm" style="margin-bottom:26px"></div><div class="choices">${opts.map((o, n) => `<button class="choice" data-o="${esc(o)}"><span class="k num">${n + 1}</span>${esc(o)}</button>`).join("")}</div>`;
         timer($("#tm"), 5, { small: true, cap: "5 سیکنڈ میں جواب", onEnd: () => { sfx.no(); finish(-pts, "وقت ختم — منفی نمبر", false); } });
@@ -623,7 +646,7 @@
       <div class="sectionhead"><h3>راؤنڈ کے حساب سے</h3></div>
       <div class="card">${Object.entries(groups).map(([k, l]) => { const a = agg(l); return `<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between"><b>${typeName[k]}</b><span class="muted num">${a.seen}/${l.length}</span></div><div class="bar"><i style="width:${l.length ? a.seen * 100 / l.length : 0}%"></i></div></div>`; }).join("")}</div>
       <div class="sectionhead"><h3>حصے کے حساب سے</h3></div>
-      <div class="grid3">${["naqi", "askari", "m14"].map(k => { const a = imamAgg(k); const p = a.r + a.w ? Math.round(a.r * 100 / (a.r + a.w)) : 0; return `<div class="card"><b>${imamName[k]}</b><div class="bar" style="margin-top:6px"><i style="width:${p}%"></i></div><small class="muted">درستگی <span class="num">${p}%</span></small></div>`; }).join("")}</div>
+      <div class="grid3 four">${["naqi", "askari", "m14", "dua"].map(k => { const a = imamAgg(k); const p = a.r + a.w ? Math.round(a.r * 100 / (a.r + a.w)) : 0; return `<div class="card"><b>${imamName[k]}</b><div class="bar" style="margin-top:6px"><i style="width:${p}%"></i></div><small class="muted">درستگی <span class="num">${p}%</span></small></div>`; }).join("")}</div>
       <div class="sectionhead"><h3>سب سے زیادہ مشق چاہیے</h3></div>
       ${weak.length ? `<div class="list">${weak.map(id => `<div class="card"><small class="muted">${typeName[ITEMS[id].type]}</small>${ITEMS[id].type === "pic" ? `<div class="photo sm"><img src="images/shrines/${ITEMS[id].shrine}-1.jpg" alt="" onerror="this.parentNode.remove()"></div>` : ""}<div><b>${esc(ITEMS[id].q.length > 140 ? ITEMS[id].q.slice(0, 140) + "…" : ITEMS[id].q)}</b></div><div class="answer" style="font-size:calc(16px * var(--fs))">${esc(ITEMS[id].a)}</div></div>`).join("")}</div><div class="spacer"></div><a class="btn block" href="#/practice/review">🔁 کمزور سوال دہرائیں</a>` : `<div class="card empty">ابھی کوئی کمزور سوال نہیں۔</div>`}
       <div class="sectionhead"><h3>ترتیبات</h3></div>
@@ -645,11 +668,11 @@
   const compDefault = () => ({
     teams: [{ name: "ٹیم الف", score: 0 }, { name: "ٹیم ب", score: 0 }, { name: "ٹیم ج", score: 0 }],
     pts: { env: 10, rapid: 5, h2: 15, h3: 10, h4: 5, picOk: 10, picNo: 5 },
-    seed: Math.floor(Math.random() * 1e9), usedEnv: [], usedHints: [], usedRapid: [], usedPics: [], active: 0, withM14: true
+    seed: Math.floor(Math.random() * 1e9), usedEnv: [], usedHints: [], usedRapid: [], usedPics: [], active: 0, withM14: true, withDua: true
   });
   let comp = Object.assign(compDefault(), store.get("nq_comp", {}));
   comp.pts = Object.assign(compDefault().pts, comp.pts);
-  const inComp = x => comp.withM14 || x.imam !== "m14";
+  const inComp = x => (comp.withM14 || x.imam !== "m14") && (comp.withDua || x.imam !== "dua");
   const saveComp = () => store.set("nq_comp", comp);
   const KEYS = ["A", "S", "D"];
   function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
@@ -693,11 +716,13 @@
         </div>
         <p class="muted" style="font-size:calc(14px * var(--fs));margin:6px 0 0">کسوٹی میں غلط یا دیر سے جواب پر اُسی اشارے کے برابر منفی نمبر کٹیں گے۔</p>
         <label class="check"><input type="checkbox" id="m14" ${comp.withM14 ? "checked" : ""}> چودہ معصومینؑ کے سوالات بھی شامل کریں (لفافہ، کسوٹی، ریپڈ فائر)</label>
+        <label class="check"><input type="checkbox" id="dua" ${comp.withDua ? "checked" : ""}> دعاؤں اور زیارات کے سوالات بھی شامل کریں (لفافہ، کسوٹی، ریپڈ فائر)</label>
       </div>
       <div class="spacer"></div>
       <div class="btns"><button class="btn ghost" id="zero">اسکور صفر کریں</button><button class="btn no" id="newc">نیا مقابلہ (سب صاف)</button></div>`;
     $$("input[data-team]").forEach(inp => inp.oninput = () => { comp.teams[+inp.dataset.team].name = inp.value || `ٹیم ${+inp.dataset.team + 1}`; saveComp(); $$(".team .nm")[+inp.dataset.team].textContent = comp.teams[+inp.dataset.team].name; });
-    $("#m14").onchange = e => { comp.withM14 = e.target.checked; comp.usedEnv = []; saveComp(); toast(comp.withM14 ? "چودہ معصومینؑ کے سوالات شامل" : "صرف کتاب کے سوالات"); };
+    $("#m14").onchange = e => { comp.withM14 = e.target.checked; comp.usedEnv = []; saveComp(); toast(comp.withM14 ? "چودہ معصومینؑ کے سوالات شامل" : "چودہ معصومینؑ کے سوالات نکال دیے"); };
+    $("#dua").onchange = e => { comp.withDua = e.target.checked; comp.usedEnv = []; saveComp(); toast(comp.withDua ? "دعاؤں اور زیارات کے سوالات شامل" : "دعاؤں اور زیارات کے سوالات نکال دیے"); };
     $$("input[data-p]").forEach(inp => inp.onchange = () => { comp.pts[inp.dataset.p] = Math.max(0, parseInt(inp.value, 10) || 0); saveComp(); });
     $("#zero").onclick = async () => { if (await ask("تینوں ٹیموں کا اسکور صفر کر دیں؟")) { comp.teams.forEach(t => t.score = 0); saveComp(); render(); } };
     $("#newc").onclick = async () => { if (await ask("نیا مقابلہ؟ اسکور، استعمال شدہ لفافے اور سوال سب صاف ہو جائیں گے۔")) { const names = comp.teams.map(t => t.name); comp = compDefault(); comp.teams.forEach((t, n) => t.name = names[n]); comp.pts = Object.assign({}, comp.pts, store.get("nq_comp", {}).pts || {}); saveComp(); render(); } };
@@ -828,7 +853,7 @@
       if (proj) document.body.classList.add("projector");
       app.innerHTML = `${scoreboard({ keys: true, buzzed, out })}
         <div class="play" style="margin-top:12px">
-          <div class="qcard"><div class="label">میں کون ہوں؟ <span class="muted">• باقی کارڈ: <span class="num">${left.length}</span></span></div><div class="hints">${h.hints.map((t, n) => n < shown || over ? `<div class="hint"><span class="n ${n >= 1 ? "pts" : ""}">${n + 1}</span><p>${esc(t)}</p>${sayBtn(t, "sm")}</div>` : `<div class="hint hidden"><span class="n">${n + 1}</span><p>اشارہ ${n + 1} <span class="muted">(${ptsFor(n + 1)} نمبر)</span></p></div>`).join("")}</div></div>
+          <div class="qcard"><div class="label">${h.imam === "dua" ? "میں کون سی دعا یا زیارت ہوں؟" : "میں کون ہوں؟"} <span class="muted">• باقی کارڈ: <span class="num">${left.length}</span></span></div><div class="hints">${h.hints.map((t, n) => n < shown || over ? `<div class="hint"><span class="n ${n >= 1 ? "pts" : ""}">${n + 1}</span><p>${esc(t)}</p>${sayBtn(t, "sm")}</div>` : `<div class="hint hidden"><span class="n">${n + 1}</span><p>اشارہ ${n + 1} <span class="muted">(${ptsFor(n + 1)} نمبر)</span></p></div>`).join("")}</div></div>
           <div id="tm"></div><div id="ans"></div>
           <div class="team-buzzers">${comp.teams.map((t, n) => `<button class="buzz ${shown < 2 || out.includes(n) || buzzed != null || over ? "locked" : ""}" data-b="${n}">${shown < 2 ? "🔒" : "🔔"} ${esc(t.name)} <span class="num">(${KEYS[n]})</span></button>`).join("")}</div>
           <div class="judge"><span class="lbl">جج کے بٹن</span><div id="ctl"></div></div>

@@ -1,6 +1,6 @@
 // Offline cache. Bump VERSION when files change.
-const VERSION = "nq-v4";
-const SHELL = ["./", "index.html", "css/app.css", "js/app.js", "data/learn.js", "data/questions.js", "data/masumeen.js",
+const VERSION = "nq-v5";
+const SHELL = ["./", "index.html", "css/app.css", "js/app.js", "data/learn.js", "data/questions.js", "data/masumeen.js", "data/duas.js",
   "fonts/nastaliq-400.woff2", "fonts/nastaliq-700.woff2", "fonts/nastaliq-latin-400.woff2",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
