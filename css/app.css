@@ -2,7 +2,9 @@
   unicode-range: U+0, U+D, U+20, U+A0, U+600-6FF, U+750-77F, U+8A0-8FF, U+200C-200F, U+2010-2011, U+FB50-FDFF, U+FE70-FEFF; }
 @font-face { font-family: "Nastaliq"; src: url(../fonts/nastaliq-700.woff2) format("woff2"); font-weight: 700; font-display: swap;
   unicode-range: U+0, U+D, U+20, U+A0, U+600-6FF, U+750-77F, U+8A0-8FF, U+200C-200F, U+2010-2011, U+FB50-FDFF, U+FE70-FEFF; }
-@font-face { font-family: "Nastaliq"; src: url(../fonts/nastaliq-latin-400.woff2) format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0000-00FF; }
+/* one rule per weight: a "400 700" range here stopped Chrome from using the 400 Urdu file */
+@font-face { font-family: "Nastaliq"; src: url(../fonts/nastaliq-latin-400.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF; }
+@font-face { font-family: "Nastaliq"; src: url(../fonts/nastaliq-latin-400.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0000-00FF; }
 
 :root {
   --green: #1f5c4a; --green-d: #154236; --green-l: #2d7a63; --green-xl: #e6f0ec;
@@ -172,7 +174,7 @@ main { max-width: 980px; margin: 0 auto; padding: 18px 14px 90px; }
 
 .choices { display: grid; gap: 10px; }
 @media (min-width: 640px) { .choices { grid-template-columns: 1fr 1fr; } }
-.choice { text-align: right; border: 2px solid #eadfbf; background: var(--card); border-radius: 16px; padding: 8px 14px; font-size: calc(19px * var(--fs)); line-height: 2.1; display: flex; gap: 10px; align-items: center; }
+.choice { text-align: right; border: 2px solid #eadfbf; background: var(--card); border-radius: 16px; padding: 8px 14px; font-size: calc(21px * var(--fs)); line-height: 2.1; display: flex; gap: 10px; align-items: center; }
 .choice .k { flex: none; width: 32px; height: 32px; border-radius: 10px; background: var(--green-xl); color: var(--green); display: grid; place-items: center; font-size: calc(15px * var(--fs)); }
 .choice.right { border-color: var(--ok); background: var(--ok-l); }
 .choice.wrong { border-color: var(--red); background: var(--red-l); }

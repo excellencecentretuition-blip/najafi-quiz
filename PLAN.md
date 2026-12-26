@@ -177,3 +177,6 @@ Each person: name with honorific, optional title (`t`), short summary, 4 hints h
 
 **Still no photo:** madina, samarra, sardab, mualla, wadi-salam, sakina (these places are left out of the picture round until a photo is added).
 **Story pictures:** none added yet — all 41 names in «Story image file names» are still missing; the app shows its styled placeholders.
+
+## Font fix (26 Dec 2026)
+Normal-weight Urdu text (MCQ choices, pills, body text) was showing in a system fallback font, because the Latin `@font-face` used `font-weight: 400 700`, which stopped Chrome from using `nastaliq-400.woff2`. Now there is one Latin rule per weight (400 and 700), and all text is Nastaliq. MCQ/buzz choices are slightly bigger (21px × `--fs`). `sw.js` → `nq-v8`.
