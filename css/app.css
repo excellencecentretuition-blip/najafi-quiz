@@ -259,7 +259,7 @@ body.projector .photo { max-height: 62vh; }
 .answer .about { margin: 6px 0 0; font-size: calc(15px * var(--fs)); color: var(--muted); }
 .shrines { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .shrine { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
-.shrine > img, .shrine > .pic { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: grid; }
+.shrine > img, .shrine > .pic { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: 50% 30%; display: grid; }
 .shrine .t { padding: 8px 14px 12px; }
 .shrine .t b { color: var(--green-d); font-size: calc(18px * var(--fs)); }
 .shrine .t p { margin: 2px 0 0; font-size: calc(15px * var(--fs)); }

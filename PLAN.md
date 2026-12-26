@@ -37,7 +37,7 @@ Sources in this repo:
 
 ## Batches
 1. **Book question bank + full app** (all modes). ✅ DONE (26 Dec 2026) — see «Batch 1 status» below.
-2. **14 Ma'sumeen basic facts + shrines/graveyards picture round.** ✅ DONE (26 Dec 2026) — see «Batch 2 status» below. Photos still to be added by the owner.
+2. **14 Ma'sumeen basic facts + shrines/graveyards picture round.** ✅ DONE (26 Dec 2026) — see «Batch 2 status» below. Photos still to be added by the owner.  First 17 photos added (see «Photos batch»).
 3. **Duas and ziyarat hint cards.** ✅ DONE (26 Dec 2026) — see «Batch 3 status» below.
 4. **Companions of the Prophet ﷺ + other personalities.** ✅ DONE (26 Dec 2026) — see «Batch 4 status» below.
 
@@ -166,3 +166,14 @@ Each person: name with honorific, optional title (`t`), short summary, 4 hints h
 - Progress → «حصے کے حساب سے» has 5 cards.
 
 **Facts for the owner to check** are listed in the Batch 4 hand-over message.
+
+## Photos batch (26 Dec 2026): first shrine photos added
+**17 real photos for 11 places** in `images/shrines/`: baqi (2), najaf (1), karbala-husain (1), karbala-abbas (2), kazmain (1), mashhad (1), kufa (2), sahla (1), jamkaran (1), zainab (3), masooma (2). The `-1` photo is the one shown on the Learn page; the picture round picks any of a place's photos at random.
+- The photos the owner sent were already small (150–740 px wide, 6–60 KB), so the JPGs were copied unchanged (re-saving would only lose quality). The one WebP (karbala-abbas-1) was saved as JPG. najaf-1 was cropped to remove the word "NAJAF" and a watermark printed on it, because that would give the answer away.
+- Low resolution (look soft on big screens or the projector; replace with larger ones when possible): karbala-husain-1, kazmain-1, mashhad-1, baqi-2, kufa-2 (about 250–300 px wide).
+- Some photos show Arabic greetings on the shrine (e.g. «یا زینب الکبریٰ» on zainab-3, «یابن امیر المؤمنین» on karbala-abbas-2). They are real photos, so they were kept as they are.
+- Learn page cards now crop from the upper part of the photo (`object-position: 50% 30%`) so domes of tall photos are not cut off. `sw.js` → `nq-v7`.
+- Tested in a phone-size browser: Learn «مزارات اور مقامات» shows 11 photos, practice and competition picture rounds show photos, and all 17 photos work offline after the first visit.
+
+**Still no photo:** madina, samarra, sardab, mualla, wadi-salam, sakina (these places are left out of the picture round until a photo is added).
+**Story pictures:** none added yet — all 41 names in «Story image file names» are still missing; the app shows its styled placeholders.
