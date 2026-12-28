@@ -163,6 +163,9 @@
     cleanTok(t, prev) {
       if ((t === "ھ" || t === "ھ۔") && /\d$/.test(prev)) return "ہجری";
       if ((t === "ء" || t === "ء۔") && /\d$/.test(prev)) return "عیسوی";
+      // Urdu words with the small standing alif (ٰ): voices skip or garble it, so say it as a plain alif
+      // (موسیٰ → موسا، یحییٰ → یحیا، رحمٰن → رحمان، یٰسین → یاسین). Fully vowelled Arabic is left as it is.
+      if (t.includes("\u0670") && !/[\u064B-\u0652]/.test(t)) t = t.replace(/^([یى])\u0670/, "$1ا").replace(/[یى]\u0670/g, "ا").replace(/\u0670/g, "ا");
       return t.replace(/ﷺ|ؐ/g, " صلی اللہ علیہ وآلہ وسلم ").replace(/ؑ/g, " علیہ السلام ")
         .replace(/(\d+)ھ/g, "$1 ہجری").replace(/(\d+)ء/g, "$1 عیسوی").replace(/[«»•()"]/g, " ").replace(/\s+/g, " ").trim();
     },
