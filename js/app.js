@@ -12,7 +12,7 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   };
   let stats = store.get("nq_stats", {});
-  const prefs = Object.assign({ imam: "all", sound: true, fs: 2, autoRead: false, rate: 0.9 }, store.get("nq_prefs", {}));
+  const prefs = Object.assign({ imam: "all", sound: true, fs: 2, autoRead: false, rate: 1 }, store.get("nq_prefs", {}));
   const savePrefs = () => store.set("nq_prefs", prefs);
   function mark(id, ok) {
     const s = stats[id] || { r: 0, w: 0 };
@@ -121,44 +121,222 @@
     end() { beep(330, .5, "triangle", .15); }
   };
 
-  /* ---------- read aloud (browser voice) ---------- */
+  /* ---------- read aloud (browser voice) with word highlight ----------
+     Each speaker button speaks its data-say text. The text on the page is split into word
+     spans (.w); the spoken words are matched to those spans (LCS), so the right word lights up.
+     Timing: the browser's own word "boundary" events when the voice gives them (exact);
+     otherwise an estimate inside each short phrase, anchored by the phrase's start/end events
+     and calibrated from how long earlier phrases really took (per voice and speed). */
+  const RATES = [0.75, 1, 1.25], RATE_NAME = { 0.75: "آہستہ", 1: "عام", 1.25: "تیز" };
+  if (!RATES.includes(prefs.rate)) { prefs.rate = prefs.rate < 0.85 ? 0.75 : prefs.rate > 1 ? 1.25 : 1; savePrefs(); }
+  const rateLabel = r => (r === 1 ? "1" : String(r)) + "×";
+  const NORM_RE = /[\u064B-\u065F\u0670\u0640\u06D6-\u06EDؑؐﷺ«»•()"'،۔؟!؛:,.\-–—…\[\]{}]/g;
+  const norm = w => w.replace(NORM_RE, "");
+  const PUNCT_END = /[۔؟!؛:]$/, PUNCT_COMMA = /[،,]$/;
+  const SCOPE = ".hint,.row,.answer,.qcard,.card,.ev,article";
+  const NOWRAP = "svg,script,style,.saygrp,input,textarea,select,.timer,.num,.pic,.toast,.photo";
+  const NOTAP = "a,button,label,summary,.choice,[data-b],.env,.seg";
+
   const tts = {
-    ok: "speechSynthesis" in window, voice: null, btn: null, warned: false,
+    ok: "speechSynthesis" in window, voice: null, warned: false,
+    cur: null,          // { btn, plan, from, idx, sid }
+    sid: 0, hl: null, raf: 0,
+    cal: store.get("nq_ttscal", {}),   // { voiceKey: { rate: units per second } }
+    bnd: store.get("nq_ttsb", {}),     // { voiceKey: true (gives word timings) | false }
     pick() { if (!this.ok) return; const vs = speechSynthesis.getVoices(); this.voice = vs.find(v => /^ur[-_]?PK/i.test(v.lang)) || vs.find(v => /^ur/i.test(v.lang)) || null; },
-    clean(t) {
-      return String(t).replace(/ﷺ|ؐ/g, " صلی اللہ علیہ وآلہ وسلم ").replace(/ؑ/g, " علیہ السلام ")
-        .replace(/(\d+)\s*ھ/g, "$1 ہجری").replace(/(\d+)\s*ء/g, "$1 عیسوی").replace(/[«»•()"]/g, " ").replace(/\s+/g, " ").trim();
+    vkey() { return this.voice ? this.voice.name : "default"; },
+    cleanTok(t, prev) {
+      if ((t === "ھ" || t === "ھ۔") && /\d$/.test(prev)) return "ہجری";
+      if ((t === "ء" || t === "ء۔") && /\d$/.test(prev)) return "عیسوی";
+      return t.replace(/ﷺ|ؐ/g, " صلی اللہ علیہ وآلہ وسلم ").replace(/ؑ/g, " علیہ السلام ")
+        .replace(/(\d+)ھ/g, "$1 ہجری").replace(/(\d+)ء/g, "$1 عیسوی").replace(/[«»•()"]/g, " ").replace(/\s+/g, " ").trim();
     },
-    stop() { if (!this.ok) return; speechSynthesis.cancel(); if (this.btn) this.btn.classList.remove("on"); this.btn = null; },
     help() {
       if (this.warned) return; this.warned = true;
       toast("اس براؤزر میں اردو آواز نہیں ملی۔ اینڈرائیڈ پر Chrome، یا کمپیوٹر پر Microsoft Edge استعمال کریں۔");
     },
-    say(text, btn) {
+    setOn(btn, on) { if (!btn) return; btn.classList.toggle("on", on); const g = btn.closest(".saygrp"); if (g) g.classList.toggle("on", on); },
+    light(span) {
+      if (this.hl === span) return;
+      if (this.hl) this.hl.classList.remove("hl");
+      this.hl = span || null; if (!span || !span.isConnected) return;
+      span.classList.add("hl");
+      const r = span.getBoundingClientRect(), top = 70;
+      if (r.top < top || r.bottom > innerHeight - 16) span.scrollIntoView({ block: "center", behavior: "smooth" });
+    },
+    stop() {
+      if (!this.ok) return;
+      this.sid++; cancelAnimationFrame(this.raf); speechSynthesis.cancel();
+      if (this.cur) this.setOn(this.cur.btn, false);
+      this.cur = null; this.light(null);
+    },
+    // build the list of spoken tokens for a text
+    plan(text) {
+      const raw = String(text).split(/\s+/).filter(Boolean), toks = [];
+      raw.forEach((r, i) => { const sp = this.cleanTok(r, raw[i - 1] || ""); if (sp) toks.push({ raw: r, sp, n: norm(r) }); });
+      return toks;
+    },
+    // split tokens [from..] into short utterances
+    chunks(toks, from) {
+      const exact = this.bnd[this.vkey()] === true, max = exact ? 30 : 12, out = [];
+      let c = [];
+      for (let i = from; i < toks.length; i++) {
+        c.push(i); const r = toks[i].raw;
+        if (PUNCT_END.test(r) || (PUNCT_COMMA.test(r) && (!exact || c.length > 14)) || c.length >= max) { out.push(c); c = []; }
+      }
+      if (c.length) out.push(c);
+      return out;
+    },
+    weight(t) { // rough "how long it takes to say" for the estimate
+      let w = t.sp.replace(/[\u064B-\u065F\u0670\s]/g, "").length + 1.3;
+      if (PUNCT_COMMA.test(t.raw)) w += 2.5; else if (PUNCT_END.test(t.raw)) w += 4;
+      return w;
+    },
+    ups() { const c = this.cal[this.vkey()]; return (c && c[prefs.rate]) || 15 * prefs.rate; },
+    learn(units, secs) {
+      if (secs < 0.6) return;
+      const obs = Math.min(60, Math.max(5, units / secs)), k = this.vkey();
+      const c = this.cal[k] || (this.cal[k] = {}); c[prefs.rate] = c[prefs.rate] ? c[prefs.rate] * 0.6 + obs * 0.4 : obs;
+      store.set("nq_ttscal", this.cal);
+    },
+    say(text, btn, from = 0) {
       if (!this.ok) { toast("یہ براؤزر آواز سے پڑھنے کی سہولت نہیں رکھتا۔"); return; }
-      const again = btn && this.btn === btn; this.stop(); if (again) return;
+      if (!btn) btn = $$(".say", app).find(b => b.dataset.say === text) || null;
+      const again = btn && this.cur && this.cur.btn === btn && from === 0;
+      this.stop(); if (again) return;
       if (!this.voice) this.pick();
-      // short pieces, because some browsers stop long speech midway
-      const parts = this.clean(text).split(/(?<=[۔؟!؛:\n])\s+/).flatMap(x => x.length > 180 ? x.split(/(?<=،)\s+/) : [x]).filter(x => x.trim());
-      if (!parts.length) return;
-      this.btn = btn || null; if (btn) btn.classList.add("on");
+      const toks = this.plan(text); if (!toks.length || from >= toks.length) return;
+      const map = btn ? words.alignment(btn, toks) : [];
+      const sid = this.sid, cur = this.cur = { btn, text, toks, map, idx: from, sid };
+      this.setOn(btn, true);
+      if (!store.get("nq_taptip", false) && map.some(Boolean)) { store.set("nq_taptip", true); setTimeout(() => toast("کسی بھی لفظ پر ٹیپ کریں، وہیں سے پڑھنا شروع ہوگا"), 600); }
+      const lightTok = i => { cur.idx = i; this.light(map[i]); };
       let started = false;
-      parts.forEach((t, i) => {
-        const u = new SpeechSynthesisUtterance(t);
+      const parts = this.chunks(toks, from);
+      parts.forEach((ids, pi) => {
+        // the utterance text and where each token starts in it
+        let s = "", offs = [];
+        ids.forEach(i => { if (s) s += " "; offs.push(s.length); s += toks[i].sp; });
+        const u = new SpeechSynthesisUtterance(s);
         u.lang = this.voice ? this.voice.lang : "ur-PK"; if (this.voice) u.voice = this.voice;
-        u.rate = prefs.rate || 0.9;
-        u.onstart = () => { started = true; };
-        if (i === parts.length - 1) u.onend = () => { if (this.btn === btn) this.stop(); };
-        u.onerror = e => { if (e.error !== "interrupted" && e.error !== "canceled") { this.stop(); this.help(); } };
+        u.rate = prefs.rate; u._ids = ids; u._offs = offs;
+        let t0 = 0, gotB = false;
+        const ws = ids.map(i => this.weight(toks[i])), W = ws.reduce((a, b) => a + b, 0);
+        const est = () => {
+          if (this.sid !== sid || gotB) return;
+          const done = (performance.now() - t0) / 1000 * this.ups();
+          let acc = 0, k = 0; while (k < ids.length - 1 && acc + ws[k] <= done) acc += ws[k++];
+          lightTok(ids[k]); this.raf = requestAnimationFrame(est);
+        };
+        u.onstart = () => { if (this.sid !== sid) return; started = true; t0 = performance.now(); lightTok(ids[0]); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(est); };
+        u.onboundary = e => {
+          if (this.sid !== sid || (e.name && e.name !== "word")) return;
+          if (!gotB) { gotB = true; cancelAnimationFrame(this.raf); if (this.bnd[this.vkey()] !== true) { this.bnd[this.vkey()] = true; store.set("nq_ttsb", this.bnd); } }
+          let k = 0; while (k < offs.length - 1 && offs[k + 1] <= e.charIndex) k++;
+          lightTok(ids[k]);
+        };
+        u.onend = () => {
+          if (this.sid !== sid) return;
+          cancelAnimationFrame(this.raf);
+          if (!gotB && t0) { this.learn(W, (performance.now() - t0) / 1000); if (ids.length >= 3 && this.bnd[this.vkey()] === undefined) { this.bnd[this.vkey()] = false; store.set("nq_ttsb", this.bnd); } }
+          if (pi === parts.length - 1) this.stop();
+        };
+        u.onerror = e => { if (this.sid !== sid) return; if (e.error !== "interrupted" && e.error !== "canceled") { this.stop(); this.help(); } };
         speechSynthesis.speak(u);
       });
-      setTimeout(() => { if (!started && this.btn === btn && !speechSynthesis.speaking) { this.stop(); this.help(); } }, 2500);
+      setTimeout(() => { if (!started && this.sid === sid && !speechSynthesis.speaking) { this.stop(); this.help(); } }, 2500);
+    },
+    // change speed while speaking: carry on from the current word at the new speed
+    setRate(r) {
+      prefs.rate = r; savePrefs();
+      $$(".saygrp .rate").forEach(b => b.textContent = rateLabel(r));
+      if (this.cur) { const { text, btn, idx } = this.cur; this.stop(); setTimeout(() => this.say(text, btn, idx), 80); }
     }
   };
   if (tts.ok) { tts.pick(); speechSynthesis.onvoiceschanged = () => tts.pick(); }
-  const sayBtn = (text, cls = "") => tts.ok ? `<button class="say ${cls}" data-say="${esc(text)}" aria-label="سنیں" title="سنیں">🔊</button>` : "";
+  window.__nqTts = tts; // for testing
+
+  /* word spans on the page: wrapping, matching to speaker buttons, tap-to-read */
+  const words = {
+    ver: 0, busy: false,
+    wrap(root) {
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode: n => !/\S/.test(n.nodeValue) || !n.parentElement || n.parentElement.closest(".w," + NOWRAP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+      });
+      const list = []; while (tw.nextNode()) list.push(tw.currentNode);
+      list.forEach(n => {
+        const f = document.createDocumentFragment();
+        n.nodeValue.split(/(\s+)/).forEach(p => {
+          if (!p) return;
+          if (/\s/.test(p) || !norm(p)) { f.appendChild(document.createTextNode(p)); return; }
+          const s = document.createElement("span"); s.className = "w"; s.textContent = p; f.appendChild(s);
+        });
+        n.parentNode.replaceChild(f, n);
+      });
+      return list.length;
+    },
+    // match spoken tokens to the word spans near the button (longest common subsequence)
+    alignment(btn, toks) {
+      if (btn._al && btn._al.ver === this.ver && btn._al.text === btn.dataset.say) return btn._al.map;
+      const all = $$(".w", app), row = btn.closest(".sayrow"), scope = row ? null : btn.closest(SCOPE);
+      let a = 0, b = all.length;
+      if (scope) { a = all.findIndex(w => scope.contains(w)); if (a < 0) a = all.findIndex(w => scope.compareDocumentPosition(w) & 4); if (a < 0) a = all.length;
+        let inScope = 0; for (let i = a; i < all.length && scope.contains(all[i]); i++) inScope++; b = Math.min(all.length, a + inScope + 60); }
+      else if (row) { a = all.findIndex(w => row.compareDocumentPosition(w) & 4); if (a < 0) a = all.length; }
+      const D = all.slice(a, b).map(w => norm(w.textContent)), S = toks.map(t => t.n), n = S.length, m = D.length;
+      const map = new Array(n).fill(null);
+      if (n && m && n * m <= 2.5e6) {
+        const L = new Uint16Array((n + 1) * (m + 1)), W = m + 1;
+        for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+          L[i * W + j] = S[i] && S[i] === D[j] ? L[(i + 1) * W + j + 1] + 1 : Math.max(L[(i + 1) * W + j], L[i * W + j + 1]);
+        const pairs = []; let i = 0, j = 0;
+        while (i < n && j < m) { if (S[i] && S[i] === D[j]) { pairs.push([i, j]); i++; j++; } else if (L[(i + 1) * W + j] >= L[i * W + j + 1]) i++; else j++; }
+        // drop lone short matches far from their neighbours (e.g. a stray «اور» in another card)
+        pairs.forEach((p, k) => {
+          const pv = pairs[k - 1], nx = pairs[k + 1], near = q => q && Math.abs(q[1] - p[1]) <= 5;
+          if (S[p[0]].length <= 3 && !near(pv) && !near(nx)) return;
+          map[p[0]] = all[a + p[1]];
+        });
+      }
+      btn._al = { ver: this.ver, text: btn.dataset.say, map };
+      return map;
+    },
+    // mark which words can be tapped, and which button reads them
+    link() {
+      const btns = $$(".say", app);
+      btns.forEach(btn => {
+        const toks = tts.plan(btn.dataset.say), map = this.alignment(btn, toks);
+        map.forEach((s, i) => { if (!s || s.closest(NOTAP)) return; if (!s._say || s._say.len > toks.length) { s._say = { btn, i, len: toks.length }; s.classList.add("tw"); } });
+      });
+    },
+    pass() {
+      this.busy = true;
+      if (this.wrap(app)) this.ver++;
+      $$(".w.tw", app).forEach(s => { if (!s._say || !s._say.btn.isConnected) { s._say = null; s.classList.remove("tw"); } });
+      this.link();
+      obs.takeRecords(); this.busy = false;
+    }
+  };
+  let wrapQ = 0;
+  const obs = new MutationObserver(recs => {
+    if (words.busy || !tts.ok) return;
+    if (recs.every(r => r.target.nodeType === 1 ? r.target.closest(NOWRAP) : r.target.parentElement && r.target.parentElement.closest(NOWRAP))) return;
+    cancelAnimationFrame(wrapQ); wrapQ = requestAnimationFrame(() => words.pass());
+  });
+  if (tts.ok) obs.observe(app, { childList: true, subtree: true, characterData: true });
+
+  const sayBtn = (text, cls = "") => tts.ok ? `<span class="saygrp ${cls}"><button class="say" data-say="${esc(text)}" aria-label="سنیں" title="سنیں">🔊</button><button class="rate" aria-label="پڑھنے کی رفتار" title="پڑھنے کی رفتار">${rateLabel(prefs.rate)}</button></span>` : "";
+  const TEST_TEXT = "بسم اللہ الرحمن الرحیم۔ امام علی نقیؑ اور امام حسن عسکریؑ ہمارے دسویں اور گیارہویں امام ہیں۔";
+  const hlModeText = () => { const v = tts.bnd[tts.vkey()]; return v === true ? "✓ یہ آواز ہر لفظ کا وقت خود بتاتی ہے، اس لیے نشان آواز کے بالکل ساتھ چلتا ہے۔" : v === false ? "یہ آواز لفظوں کا وقت نہیں بتاتی، اس لیے نشان اندازے سے چلتا ہے (ہر جملے پر دوبارہ ٹھیک ہو جاتا ہے)۔" : "اوپر 🔊 دبا کر سنیں: یہاں بتایا جائے گا کہ نشان آواز کے ساتھ کیسے چل رہا ہے۔"; };
   const autoSay = text => { if (prefs.autoRead) setTimeout(() => tts.say(text), 250); };
-  document.addEventListener("click", e => { const b = e.target.closest(".say"); if (!b) return; e.preventDefault(); e.stopPropagation(); tts.say(b.dataset.say, b); }, true);
+  document.addEventListener("click", e => {
+    const r = e.target.closest(".saygrp .rate");
+    if (r) { e.preventDefault(); e.stopPropagation(); const nx = RATES[(RATES.indexOf(prefs.rate) + 1) % RATES.length]; tts.setRate(nx); toast("رفتار: " + RATE_NAME[nx] + " (" + rateLabel(nx) + ")"); return; }
+    const b = e.target.closest(".say");
+    if (b) { e.preventDefault(); e.stopPropagation(); tts.say(b.dataset.say, b); return; }
+    const w = e.target.closest(".w.tw");
+    if (w && w._say && w._say.btn.isConnected && !(getSelection && String(getSelection()).length > 1)) { e.preventDefault(); e.stopPropagation(); const { btn, i } = w._say; tts.stop(); tts.say(btn.dataset.say, btn, i); }
+  }, true);
 
   /* ---------- text size ---------- */
   const applyFs = () => { document.documentElement.classList.remove("fs-1", "fs-2", "fs-3"); document.documentElement.classList.add("fs-" + prefs.fs); };
@@ -681,15 +859,16 @@
       <div class="sectionhead"><h3>ترتیبات</h3></div>
       <div class="card">
         <label class="check"><input type="checkbox" id="ar" ${prefs.autoRead ? "checked" : ""}> 🔊 مشق میں سوال خود بخود آواز سے پڑھے جائیں</label>
-        <div class="field" style="margin-top:8px"><label>پڑھنے کی رفتار</label><div class="seg" id="rt">${[[0.75, "آہستہ"], [0.9, "درمیانی"], [1.05, "تیز"]].map(([v, t]) => `<button data-v="${v}" class="${prefs.rate === v ? "on" : ""}">${t}</button>`).join("")}</div></div>
-        <div class="sayrow">${sayBtn("بسم اللہ الرحمن الرحیم۔ امام علی نقیؑ اور امام حسن عسکریؑ۔")} <span class="muted" style="align-self:center">آواز آزمائیں</span></div>
+        <div class="field" style="margin-top:8px"><label>پڑھنے کی رفتار</label><div class="seg" id="rt">${RATES.map(v => `<button data-v="${v}" class="${prefs.rate === v ? "on" : ""}">${RATE_NAME[v]} <small class="rtx">${rateLabel(v)}</small></button>`).join("")}</div></div>
+        <div class="card testread">${sayBtn(TEST_TEXT, "cardsay")}<p>${esc(TEST_TEXT)}</p><small class="muted" id="hlmode">${hlModeText()}</small></div>
         ${tts.ok ? "" : `<p class="muted">یہ براؤزر آواز سے پڑھنے کی سہولت نہیں رکھتا۔</p>`}
-        <p class="muted" style="font-size:calc(14px * var(--fs));margin:4px 0 0">آواز براؤزر کی اپنی ہے۔ بہترین اردو آواز: اینڈرائیڈ پر Chrome، یا کمپیوٹر پر Microsoft Edge۔ حروف کا سائز اوپر «آ» بٹن سے بدلیں۔</p>
+        <p class="muted" style="font-size:calc(14px * var(--fs));margin:4px 0 0">کسی بھی لفظ پر ٹیپ کریں تو وہیں سے پڑھنا شروع ہوگا۔ آواز براؤزر کی اپنی ہے۔ بہترین اردو آواز: اینڈرائیڈ پر Chrome، یا کمپیوٹر پر Microsoft Edge۔ حروف کا سائز اوپر «آ» بٹن سے بدلیں۔</p>
       </div>
       <div class="spacer"></div><div class="btns"><button class="btn ghost" id="snd">${prefs.sound ? "🔔 بزر کی آواز: آن" : "🔕 بزر کی آواز: آف"}</button><button class="btn ghost" id="rst">پیش رفت صاف کریں</button></div>`;
     $("#snd").onclick = () => { prefs.sound = !prefs.sound; savePrefs(); render(); };
     $("#ar").onchange = e => { prefs.autoRead = e.target.checked; savePrefs(); };
-    $("#rt").onclick = e => { const b = e.target.closest("button"); if (!b) return; prefs.rate = +b.dataset.v; savePrefs(); $$("#rt button").forEach(x => x.classList.toggle("on", x === b)); tts.say("یہ رفتار کیسی ہے؟"); };
+    $("#rt").onclick = e => { const b = e.target.closest("button"); if (!b) return; tts.setRate(+b.dataset.v); $$("#rt button").forEach(x => x.classList.toggle("on", x === b)); if (!tts.cur) tts.say(TEST_TEXT, $(".testread .say")); };
+    const hlTimer = setInterval(() => { const el = $("#hlmode"); const t = hlModeText(); if (el && el.textContent !== t) el.textContent = t; }, 1000); onLeave(() => clearInterval(hlTimer));
     $("#rst").onclick = async () => { if (await ask("ساری پیش رفت مٹا دیں؟")) { stats = {}; store.set("nq_stats", stats); render(); } };
   });
 

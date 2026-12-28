@@ -281,12 +281,29 @@ html.fs-1 { --fs: 1; } html.fs-2 { --fs: 1.15; } html.fs-3 { --fs: 1.32; }
 .say:active { transform: scale(.94); }
 .say.on { background: var(--gold); color: var(--green-d); animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(201,162,39,.25); } }
-.say.sm { width: 34px; height: 34px; font-size: 16px; }
+.saygrp.sm .say { width: 34px; height: 34px; font-size: 16px; }
 .sayrow { display: flex; justify-content: center; gap: 8px; margin: 2px 0 4px; }
 .cardsay { float: left; margin: 0 8px 4px 0; }
 .qcard { position: relative; }
-.qcard > .say, .qcard > #qs > .say { float: left; margin: 0 0 4px 4px; }
-.hint .say { margin-top: 4px; }
+.qcard > .saygrp, .qcard > #qs > .saygrp { float: left; margin: 0 0 4px 4px; }
+.hint .saygrp { margin-top: 4px; }
+
+/* speaker + speed: a small column at the side */
+.saygrp { flex: none; display: inline-flex; flex-direction: column; align-items: center; gap: 3px; vertical-align: middle; line-height: 1; }
+.saygrp .rate { border: 1px solid var(--gold-l); background: #fff; color: var(--green-d); border-radius: 999px; min-width: 38px; height: 20px; padding: 0 5px;
+  font: 700 11px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; direction: ltr; cursor: pointer; }
+.saygrp .rate:active { transform: scale(.94); }
+.saygrp.sm .rate { display: none; min-width: 34px; height: 18px; font-size: 10px; }
+.saygrp.sm.on .rate { display: block; }
+/* words: highlight while speaking, tap to read from a word */
+.w { border-radius: 5px; }
+.w.tw { cursor: pointer; }
+@media (hover: hover) { .w.tw:hover { background: var(--green-xl); box-shadow: 0 0 0 2px var(--green-xl); } }
+.w.hl, .w.hl:hover { background: #f6dd7d; box-shadow: 0 0 0 3px #f6dd7d; color: var(--green-d); }
+.choice .w.hl { background: #f6dd7d; }
+.testread { margin-top: 10px; background: #fffdf4; }
+.testread p { margin: 0; }
+.seg .rtx { font: 700 11px system-ui, sans-serif; opacity: .7; direction: ltr; display: inline-block; }
 .top .fsbtn { font-weight: 700; font-size: 18px; }
 
 /* Batch 3: duas and ziyarat */
