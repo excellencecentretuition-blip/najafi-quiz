@@ -161,14 +161,28 @@
       if (this.hl) this.hl.classList.remove("hl");
       this.hl = span || null; if (!span || !span.isConnected) return;
       span.classList.add("hl");
-      const r = span.getBoundingClientRect(), top = 70;
-      if (r.top < top || r.bottom > innerHeight - 16) span.scrollIntoView({ block: "center", behavior: "smooth" });
+      const r = span.getBoundingClientRect(), top = 70, pb = player.visible() ? player.el.offsetHeight + 24 : 16;
+      if (r.top < top || r.bottom > innerHeight - pb) span.scrollIntoView({ block: "center", behavior: "smooth" });
     },
-    stop() {
+    halt() { // stop the voice, keep the player
       if (!this.ok) return;
       this.sid++; cancelAnimationFrame(this.raf); speechSynthesis.cancel();
       if (this.cur) this.setOn(this.cur.btn, false);
-      this.cur = null; this.light(null);
+      this.cur = null;
+    },
+    stop() { this.halt(); this.paused = null; this.light(null); player.hide(); },
+    // pause = stop and remember the word (pause() itself is unreliable on Android)
+    pause() { if (!this.cur) return; const { text, btn, toks, idx } = this.cur; this.halt(); this.paused = { text, btn, toks, idx }; player.update(); },
+    resume() { const p = this.paused; if (p) this.say(p.text, p.btn, p.idx); },
+    sents(toks) { const st = [0]; toks.forEach((t, i) => { if (i < toks.length - 1 && /[۔؟!]$/.test(t.raw)) st.push(i + 1); }); return st; },
+    jump(dir) { // dir -1: back a sentence, +1: next sentence
+      const c = this.cur || this.paused; if (!c) return;
+      const st = this.sents(c.toks); let k = 0; while (k < st.length - 1 && st[k + 1] <= c.idx) k++;
+      if (dir < 0 && c.idx - st[k] <= 1 && k > 0) k--; else if (dir > 0) k++;
+      if (k >= st.length) return this.stop();
+      const to = st[k];
+      if (this.cur) { const { text, btn } = this.cur; this.halt(); this.say(text, btn, to); }
+      else { c.idx = to; const m = c.btn ? words.alignment(c.btn, c.toks) : []; this.light(m[to]); player.update(); }
     },
     // build the list of spoken tokens for a text
     plan(text) {
@@ -203,14 +217,15 @@
       if (!this.ok) { toast("یہ براؤزر آواز سے پڑھنے کی سہولت نہیں رکھتا۔"); return; }
       if (!btn) btn = $$(".say", app).find(b => b.dataset.say === text) || null;
       const again = btn && this.cur && this.cur.btn === btn && from === 0;
-      this.stop(); if (again) return;
+      if (again) return this.stop();
+      this.halt(); this.paused = null;
       if (!this.voice) this.pick();
       const toks = this.plan(text); if (!toks.length || from >= toks.length) return;
       const map = btn ? words.alignment(btn, toks) : [];
       const sid = this.sid, cur = this.cur = { btn, text, toks, map, idx: from, sid };
-      this.setOn(btn, true);
+      this.setOn(btn, true); player.show();
       if (!store.get("nq_taptip", false) && map.some(Boolean)) { store.set("nq_taptip", true); setTimeout(() => toast("کسی بھی لفظ پر ٹیپ کریں، وہیں سے پڑھنا شروع ہوگا"), 600); }
-      const lightTok = i => { cur.idx = i; this.light(map[i]); };
+      const lightTok = i => { if (cur.idx !== i || !this.hl) { cur.idx = i; this.light(map[i]); player.update(); } };
       let started = false;
       const parts = this.chunks(toks, from);
       parts.forEach((ids, pi) => {
@@ -248,9 +263,8 @@
     },
     // change speed while speaking: carry on from the current word at the new speed
     setRate(r) {
-      prefs.rate = r; savePrefs();
-      $$(".saygrp .rate").forEach(b => b.textContent = rateLabel(r));
-      if (this.cur) { const { text, btn, idx } = this.cur; this.stop(); setTimeout(() => this.say(text, btn, idx), 80); }
+      prefs.rate = r; savePrefs(); player.update();
+      if (this.cur) { const { text, btn, idx } = this.cur; this.halt(); setTimeout(() => this.say(text, btn, idx), 80); }
     }
   };
   if (tts.ok) { tts.pick(); speechSynthesis.onvoiceschanged = () => tts.pick(); }
@@ -325,13 +339,61 @@
   });
   if (tts.ok) obs.observe(app, { childList: true, subtree: true, characterData: true });
 
-  const sayBtn = (text, cls = "") => tts.ok ? `<span class="saygrp ${cls}"><button class="say" data-say="${esc(text)}" aria-label="سنیں" title="سنیں">🔊</button><button class="rate" aria-label="پڑھنے کی رفتار" title="پڑھنے کی رفتار">${rateLabel(prefs.rate)}</button></span>` : "";
+
+  /* floating player: what is being read, back / play-pause / next sentence, speed, close */
+  const IC = {
+    play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>',
+    prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+  };
+  const player = {
+    el: null, lastS: -1,
+    build() {
+      const d = document.createElement("div"); d.className = "player"; d.hidden = true; d.setAttribute("role", "region"); d.setAttribute("aria-label", "آواز سے پڑھنا");
+      d.innerHTML = `<div class="pl-top"><span class="pl-what"></span><button class="pl-ib pl-gear" aria-label="ترتیبات" title="رفتار">${IC.gear}</button><button class="pl-ib pl-x" aria-label="بند کریں" title="بند کریں">${IC.x}</button></div>
+        <div class="pl-set" hidden><span>رفتار</span><div class="pl-seg">${RATES.map(v => `<button data-v="${v}">${RATE_NAME[v]} <small>${rateLabel(v)}</small></button>`).join("")}</div></div>
+        <div class="pl-mid"><p class="pl-text"></p><div class="pl-ctl"><button class="pl-b pl-prev" aria-label="پچھلا جملہ" title="پچھلا جملہ">${IC.prev}</button><button class="pl-b pl-play" aria-label="روکیں / چلائیں">${IC.pause}</button><button class="pl-b pl-next" aria-label="اگلا جملہ" title="اگلا جملہ">${IC.next}</button></div></div>
+        <div class="pl-bar"><i></i></div>`;
+      document.body.appendChild(d); this.el = d;
+      d.onclick = e => {
+        const b = e.target.closest("button"); if (!b) return;
+        if (b.classList.contains("pl-x")) tts.stop();
+        else if (b.classList.contains("pl-gear")) { const s = $(".pl-set", d); s.hidden = !s.hidden; }
+        else if (b.classList.contains("pl-play")) tts.cur ? tts.pause() : tts.resume();
+        else if (b.classList.contains("pl-prev")) tts.jump(-1);
+        else if (b.classList.contains("pl-next")) tts.jump(1);
+        else if (b.dataset.v) tts.setRate(+b.dataset.v);
+      };
+    },
+    visible() { return this.el && !this.el.hidden; },
+    show() { if (!this.el) this.build(); this.el.hidden = false; document.body.classList.add("playing"); this.lastS = -1; this.update(); },
+    hide() { if (!this.el) return; this.el.hidden = true; $(".pl-set", this.el).hidden = true; document.body.classList.remove("playing"); },
+    update() {
+      if (!this.visible()) return;
+      const c = tts.cur || tts.paused; if (!c) return;
+      const st = tts.sents(c.toks); let k = 0; while (k < st.length - 1 && st[k + 1] <= c.idx) k++;
+      const d = this.el;
+      if (k !== this.lastS || !c.toks._shown) {
+        this.lastS = k; c.toks._shown = true;
+        const end = k + 1 < st.length ? st[k + 1] : c.toks.length;
+        $(".pl-text", d).textContent = c.toks.slice(st[k], end).map(t => t.raw).join(" ");
+        $(".pl-what", d).textContent = titleEl.textContent + (st.length > 1 ? ` • جملہ ${k + 1} / ${st.length}` : "");
+        $(".pl-prev", d).disabled = k === 0 && c.idx - st[0] <= 1;
+      }
+      $(".pl-play", d).innerHTML = tts.cur ? IC.pause : IC.play;
+      $(".pl-play", d).classList.toggle("paused", !tts.cur);
+      $(".pl-bar i", d).style.width = Math.round((c.idx + 1) * 100 / c.toks.length) + "%";
+      $$(".pl-seg button", d).forEach(b => b.classList.toggle("on", +b.dataset.v === prefs.rate));
+    }
+  };
+  const sayBtn = (text, cls = "") => tts.ok ? `<span class="saygrp ${cls}"><button class="say" data-say="${esc(text)}" aria-label="سنیں" title="سنیں">🔊</button></span>` : "";
   const TEST_TEXT = "بسم اللہ الرحمن الرحیم۔ امام علی نقیؑ اور امام حسن عسکریؑ ہمارے دسویں اور گیارہویں امام ہیں۔";
   const hlModeText = () => { const v = tts.bnd[tts.vkey()]; return v === true ? "✓ یہ آواز ہر لفظ کا وقت خود بتاتی ہے، اس لیے نشان آواز کے بالکل ساتھ چلتا ہے۔" : v === false ? "یہ آواز لفظوں کا وقت نہیں بتاتی، اس لیے نشان اندازے سے چلتا ہے (ہر جملے پر دوبارہ ٹھیک ہو جاتا ہے)۔" : "اوپر 🔊 دبا کر سنیں: یہاں بتایا جائے گا کہ نشان آواز کے ساتھ کیسے چل رہا ہے۔"; };
   const autoSay = text => { if (prefs.autoRead) setTimeout(() => tts.say(text), 250); };
   document.addEventListener("click", e => {
-    const r = e.target.closest(".saygrp .rate");
-    if (r) { e.preventDefault(); e.stopPropagation(); const nx = RATES[(RATES.indexOf(prefs.rate) + 1) % RATES.length]; tts.setRate(nx); toast("رفتار: " + RATE_NAME[nx] + " (" + rateLabel(nx) + ")"); return; }
     const b = e.target.closest(".say");
     if (b) { e.preventDefault(); e.stopPropagation(); tts.say(b.dataset.say, b); return; }
     const w = e.target.closest(".w.tw");
