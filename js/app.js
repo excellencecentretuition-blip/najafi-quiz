@@ -163,6 +163,9 @@
     cleanTok(t, prev) {
       if ((t === "ھ" || t === "ھ۔") && /\d$/.test(prev)) return "ہجری";
       if ((t === "ء" || t === "ء۔") && /\d$/.test(prev)) return "عیسوی";
+      if (t === "/") return "یا"; // «212ھ / 214ھ»
+      // ۃ (as in رحمۃ، خدیجۃ) is skipped by some voices: in Urdu words without vowel marks say it as ت
+      if (t.includes("ۃ") && !/[\u064B-\u0652]/.test(t)) t = t.replace(/ۃ/g, "ت");
       // Urdu words with the small standing alif (ٰ): voices skip or garble it, so say it as a plain alif
       // (موسیٰ → موسا، یحییٰ → یحیا، رحمٰن → رحمان، یٰسین → یاسین). Fully vowelled Arabic is left as it is.
       if (t.includes("\u0670") && !/[\u064B-\u0652]/.test(t)) t = t.replace(/^([یى])\u0670/, "$1ا").replace(/[یى]\u0670/g, "ا").replace(/\u0670/g, "ا");
@@ -611,7 +614,7 @@
   route(/^\/learn\/sahaba$/, () => {
     setTop("صحابہ اور شخصیات", "/learn");
     const G = L.peopleGroups;
-    app.innerHTML = `<p class="muted" style="margin-top:0">رسول اللہ ﷺ کے صحابہ، کربلا کے شہداء، ائمہؑ کے اصحاب، امام زمانہؑ کے نائب اور خواتین۔ ہر ایک کے چار اشارے، آسان آخر میں۔</p>` +
+    app.innerHTML = `<p class="muted" style="margin-top:0">رسول اللہ صلی اللہ علیہ وآلہ وسلم کے صحابہ، کربلا کے شہداء، ائمہؑ کے اصحاب، امام زمانہؑ کے نائب اور خواتین۔ ہر ایک کے چار اشارے، آسان آخر میں۔</p>` +
       Object.keys(G).map(g => { const list = L.people.filter(d => d.g === g); return list.length ? `<div class="sectionhead"><h3>${grpIcon[g] || ""} ${esc(G[g])}</h3></div><div class="list two">${list.map(d => `<a class="row" href="#/learn/person/${d.id}" style="text-decoration:none"><div class="thumb">${d.f ? "🌸" : (grpIcon[g] || "👤")}</div><div class="t"><b>${esc(d.n)}</b><small>${esc(d.t || d.sum.split("؛")[0])}</small></div><span class="go">‹</span></a>`).join("")}</div>` : ""; }).join("");
   });
   route(/^\/learn\/person\/([\w-]+)$/, m => {
@@ -628,7 +631,7 @@
   });
 
   const kindIcon = { "دعا": "🤲", "زیارت": "🕌", "مناجات": "🌙", "حدیث": "📜" };
-  const duaSay = d => `${d.n}۔ ${d.fromFull} ${d.whenFull} ${d.about} ابتدائی الفاظ: ${d.open}۔ یعنی: ${d.openUr}۔`;
+  const duaSay = d => `${d.n}۔ ابتدائی الفاظ: ${d.open}۔ یعنی: ${d.openUr}۔ ${d.fromFull} ${d.whenFull} ${d.about}`; // same order as on the page, so the highlight follows
   route(/^\/learn\/duas$/, () => {
     setTop("دعائیں اور زیارات", "/learn");
     const kinds = [["دعا", "دعائیں"], ["زیارت", "زیارتیں"], ["مناجات", "مناجات"], ["حدیث", "حدیث"]];

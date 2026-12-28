@@ -345,3 +345,7 @@ body.playing .toast { bottom: 150px; }
 .tag.sahaba { background: #f6ead7; color: #7a4a12; }
 .grid3.five { grid-template-columns: repeat(2, 1fr); }
 @media (min-width: 720px) { .grid3.five { grid-template-columns: repeat(5, 1fr); } }
+
+/* filters with many choices (practice: 6) wrap to two rows on a phone instead of squashing the labels together */
+.seg { flex-wrap: wrap; border-radius: 20px; }
+.seg button { flex: 1 1 auto; min-width: max-content; }
