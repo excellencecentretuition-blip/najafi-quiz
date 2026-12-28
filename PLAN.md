@@ -192,3 +192,14 @@ Normal-weight Urdu text (MCQ choices, pills, body text) was showing in a system 
 - `window.__nqTts` is exposed for testing only.
 - **Edge fix (28 Dec):** Edge's Urdu voices are online ("Microsoft Asad / Uzma Online (Natural) - Urdu (Pakistan)") and can take a few seconds to start; the old 2.5 s check stopped them and wrongly said "no Urdu voice". Now: the app waits for the voice list to load (max 2.5 s) before choosing; prefers ur-PK natural voices; never cuts off a voice that exists (shows «آواز شروع ہو رہی ہے…» after 4 s, gives up only after 15 s with an "check internet" message); the "no Urdu voice" message shows only when the device really has none (and in Edge it says the voice needs internet); speech queued right after cancel waits 120 ms (Edge/Chrome can drop it). `sw.js` → `nq-v11`.
 - **Small standing alif (28 Dec):** the voice skipped words like «یحییٰ», «موسیٰ», «عیسیٰ», «کبریٰ» (about 250 in the data). For speech only, Urdu words (no other vowel marks) now say ٰ as a plain alif (یحییٰ → یحیا, رحمٰن → رحمان, یٰسین → یاسین); fully vowelled Arabic (دعا openings) is left as it is. The text on screen and the highlight are unchanged. `sw.js` → `nq-v12`.
+
+## Full audit (28 Dec 2026)
+**Owner's rule (new):** the Prophet's salawat is always written in full, Shi'a style: **«صلی اللہ علیہ وآلہ وسلم»**, never the ﷺ sign (the font draws ﷺ as «صلی اللہ علیہ وسلم», without وآلہ). The small mark ؐ (e.g. «آلِ محمدؐ», «آپؐ») is kept as it is. Generators and data no longer contain ﷺ; do not add it back.
+- Where the right MCQ answer is «رسول اللہ صلی اللہ علیہ وآلہ وسلم», the generators give امام علیؑ / امام مہدیؑ their full names in the options (`LONGNAME`), so the key is never the longest. Book MCQ m29: one option made longer by hand.
+- Ladies in MCQ options now carry «سلام اللہ علیہا» on every option (mothers of the 14 Ma'sumeen, m3, m55, m92, «بتول», pm50 incl. جناب لیلیٰ / رباب). جناب عقیل now «رضی اللہ عنہ» (was ؑ; مسلم بن عقیلؑ unchanged).
+- Removed duplicate rapid «امام علیؑ کے والد کا نام؟» (mr155). Cross-section repeats left on purpose (same fact in 14 Ma'sumeen and شخصیات: Fatima bint Asad, Bibi Narjis, Hadith-e-Kisa narrator, Iftitah deputy).
+- Filter pills: wrap/spacing so labels no longer run together on a phone.
+- Dua page: the top 🔊 now reads in screen order (opening words first), so the highlight follows the whole page.
+- Voice: «/» between dates is read as «یا»; ۃ in Urdu words (رحمۃ، خدیجۃ) is read as ت.
+- Checks run: every route at 390 px and 1366 px (no script errors, no sideways scroll); read-aloud player + highlight on story, profile, hints, dua, person, MCQ, competition pages; offline after first visit (32 files cached, all photos show offline); MCQ rule on all 387 MCQs (key never longest; 19 ties, allowed).
+- `sw.js` → `nq-v13`.
