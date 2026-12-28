@@ -137,13 +137,28 @@
   const NOWRAP = "svg,script,style,.saygrp,input,textarea,select,.timer,.num,.pic,.toast,.photo";
   const NOTAP = "a,button,label,summary,.choice,[data-b],.env,.seg";
 
+  const onVoices = fn => { try { speechSynthesis.addEventListener("voiceschanged", fn); } catch (e) { const old = speechSynthesis.onvoiceschanged; speechSynthesis.onvoiceschanged = () => { old && old(); fn(); }; } };
   const tts = {
     ok: "speechSynthesis" in window, voice: null, warned: false,
     cur: null,          // { btn, plan, from, idx, sid }
     sid: 0, hl: null, raf: 0,
     cal: store.get("nq_ttscal", {}),   // { voiceKey: { rate: units per second } }
     bnd: store.get("nq_ttsb", {}),     // { voiceKey: true (gives word timings) | false }
-    pick() { if (!this.ok) return; const vs = speechSynthesis.getVoices(); this.voice = vs.find(v => /^ur[-_]?PK/i.test(v.lang)) || vs.find(v => /^ur/i.test(v.lang)) || null; },
+    pick() {
+      if (!this.ok) return; const vs = speechSynthesis.getVoices(), ur = vs.filter(v => /^ur\b|^ur[-_]/i.test(v.lang) || /urdu/i.test(v.name));
+      this.nVoices = vs.length;
+      // prefer Pakistan, then natural/online voices (Edge: "Microsoft Asad/Uzma Online (Natural) - Urdu (Pakistan)")
+      this.voice = ur.find(v => /PK/i.test(v.lang) && /natural/i.test(v.name)) || ur.find(v => /PK/i.test(v.lang)) || ur.find(v => /natural/i.test(v.name)) || ur[0] || null;
+    },
+    // Edge and Chrome load the voice list late: wait for it once (max 2.5 s) before deciding there is no Urdu voice
+    ready() {
+      if (this.voice || this.nVoices) return Promise.resolve();
+      return new Promise(res => {
+        let fin = false; const done = () => { if (fin) return; fin = true; clearTimeout(t); this.pick(); res(); };
+        const on = () => { if (speechSynthesis.getVoices().length) done(); }, t = setTimeout(done, 2500);
+        onVoices(on); speechSynthesis.getVoices();
+      });
+    },
     vkey() { return this.voice ? this.voice.name : "default"; },
     cleanTok(t, prev) {
       if ((t === "ھ" || t === "ھ۔") && /\d$/.test(prev)) return "ہجری";
@@ -151,9 +166,14 @@
       return t.replace(/ﷺ|ؐ/g, " صلی اللہ علیہ وآلہ وسلم ").replace(/ؑ/g, " علیہ السلام ")
         .replace(/(\d+)ھ/g, "$1 ہجری").replace(/(\d+)ء/g, "$1 عیسوی").replace(/[«»•()"]/g, " ").replace(/\s+/g, " ").trim();
     },
-    help() {
+    help(err) {
+      const edge = /Edg\//.test(navigator.userAgent);
+      if (this.voice) { // there is an Urdu voice, it just failed this time
+        toast(err === "network" || !navigator.onLine || /online|natural/i.test(this.voice.name) ? "آواز نہیں چل سکی۔ یہ اردو آواز آن لائن ہے: انٹرنیٹ چیک کر کے دوبارہ 🔊 دبائیں۔" : "آواز نہیں چل سکی، دوبارہ 🔊 دبائیں۔");
+        return;
+      }
       if (this.warned) return; this.warned = true;
-      toast("اس براؤزر میں اردو آواز نہیں ملی۔ اینڈرائیڈ پر Chrome، یا کمپیوٹر پر Microsoft Edge استعمال کریں۔");
+      toast(edge ? "Edge کی اردو آواز نہیں ملی۔ Edge کی اردو آواز آن لائن ہے: انٹرنیٹ آن کر کے صفحہ دوبارہ کھولیں۔" : "اس براؤزر میں اردو آواز نہیں ملی۔ اینڈرائیڈ پر Chrome، یا کمپیوٹر پر Microsoft Edge استعمال کریں۔");
     },
     setOn(btn, on) { if (!btn) return; btn.classList.toggle("on", on); const g = btn.closest(".saygrp"); if (g) g.classList.toggle("on", on); },
     light(span) {
@@ -166,7 +186,7 @@
     },
     halt() { // stop the voice, keep the player
       if (!this.ok) return;
-      this.sid++; cancelAnimationFrame(this.raf); speechSynthesis.cancel();
+      this.sid++; cancelAnimationFrame(this.raf); if (speechSynthesis.speaking || speechSynthesis.pending) this.cutAt = performance.now(); speechSynthesis.cancel();
       if (this.cur) this.setOn(this.cur.btn, false);
       this.cur = null;
     },
@@ -220,15 +240,16 @@
       if (again) return this.stop();
       this.halt(); this.paused = null;
       if (!this.voice) this.pick();
+      if (!this.voice && !this.nVoices && !this._waited) { this._waited = true; this.ready().then(() => this.say(text, btn, from)); return; }
       const toks = this.plan(text); if (!toks.length || from >= toks.length) return;
       const map = btn ? words.alignment(btn, toks) : [];
       const sid = this.sid, cur = this.cur = { btn, text, toks, map, idx: from, sid };
       this.setOn(btn, true); player.show();
-      if (!store.get("nq_taptip", false) && map.some(Boolean)) { store.set("nq_taptip", true); setTimeout(() => toast("کسی بھی لفظ پر ٹیپ کریں، وہیں سے پڑھنا شروع ہوگا"), 600); }
       const lightTok = i => { if (cur.idx !== i || !this.hl) { cur.idx = i; this.light(map[i]); player.update(); } };
       let started = false;
       const parts = this.chunks(toks, from);
-      parts.forEach((ids, pi) => {
+      // some browsers (Edge, Chrome) drop speech queued right after cancel(): wait a moment then
+      const go = () => { if (this.sid !== sid) return; parts.forEach((ids, pi) => {
         // the utterance text and where each token starts in it
         let s = "", offs = [];
         ids.forEach(i => { if (s) s += " "; offs.push(s.length); s += toks[i].sp; });
@@ -243,7 +264,7 @@
           let acc = 0, k = 0; while (k < ids.length - 1 && acc + ws[k] <= done) acc += ws[k++];
           lightTok(ids[k]); this.raf = requestAnimationFrame(est);
         };
-        u.onstart = () => { if (this.sid !== sid) return; started = true; t0 = performance.now(); lightTok(ids[0]); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(est); };
+        u.onstart = () => { if (this.sid !== sid) return; started = true; if (pi === 0 && !store.get("nq_taptip", false) && map.some(Boolean)) { store.set("nq_taptip", true); setTimeout(() => toast("کسی بھی لفظ پر ٹیپ کریں، وہیں سے پڑھنا شروع ہوگا"), 800); } t0 = performance.now(); lightTok(ids[0]); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(est); };
         u.onboundary = e => {
           if (this.sid !== sid || (e.name && e.name !== "word")) return;
           if (!gotB) { gotB = true; cancelAnimationFrame(this.raf); if (this.bnd[this.vkey()] !== true) { this.bnd[this.vkey()] = true; store.set("nq_ttsb", this.bnd); } }
@@ -256,10 +277,16 @@
           if (!gotB && t0) { this.learn(W, (performance.now() - t0) / 1000); if (ids.length >= 3 && this.bnd[this.vkey()] === undefined) { this.bnd[this.vkey()] = false; store.set("nq_ttsb", this.bnd); } }
           if (pi === parts.length - 1) this.stop();
         };
-        u.onerror = e => { if (this.sid !== sid) return; if (e.error !== "interrupted" && e.error !== "canceled") { this.stop(); this.help(); } };
+        u.onerror = e => { if (this.sid !== sid) return; if (e.error !== "interrupted" && e.error !== "canceled") { this.stop(); this.help(e.error); } };
         speechSynthesis.speak(u);
-      });
-      setTimeout(() => { if (!started && this.sid === sid && !speechSynthesis.speaking) { this.stop(); this.help(); } }, 2500);
+      }); };
+      performance.now() - (this.cutAt || -1e9) < 120 ? setTimeout(go, 120) : go();
+      setTimeout(() => {
+        if (started || this.sid !== sid) return;
+        if (!this.voice && !speechSynthesis.speaking) { this.stop(); this.help(); } // no Urdu voice at all
+        else toast("آواز شروع ہو رہی ہے…");  // e.g. Edge's online voice on a slow connection: keep waiting
+      }, this.voice ? 4000 : 2500);
+      setTimeout(() => { if (!started && this.sid === sid) { this.stop(); this.help("network"); } }, 15000);
     },
     // change speed while speaking: carry on from the current word at the new speed
     setRate(r) {
@@ -267,7 +294,7 @@
       if (this.cur) { const { text, btn, idx } = this.cur; this.halt(); setTimeout(() => this.say(text, btn, idx), 80); }
     }
   };
-  if (tts.ok) { tts.pick(); speechSynthesis.onvoiceschanged = () => tts.pick(); }
+  if (tts.ok) { tts.pick(); onVoices(() => tts.pick()); }
   window.__nqTts = tts; // for testing
 
   /* word spans on the page: wrapping, matching to speaker buttons, tap-to-read */
